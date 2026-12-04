@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Offline static validation for the PinchDrop Unity/Quest port.
+
+This script does not run Unity or compile C#; it checks manifest JSON, asset path references,
+XML manifest, Python compilation and C# source balance/namespace coverage.
+"""
+from __future__ import annotations
+
+import ast
+import json
+import py_compile
+import re
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ERRORS: list[str] = []
+WARNINGS: list[str] = []
+
+SUPPORTED_MODELS = {".sog", ".splat", ".ply", ".spz"}
+
+
+def fail(message: str) -> None:
+    ERRORS.append(message)
+
+
+def warn(message: str) -> None:
+    WARNINGS.append(message)
+
+
+def strip_csharp(source: str) -> str:
+    source = re.sub(r"//[^\n]*", "", source)
+    source = re.sub(r"/\*.*?\*/", "", source, flags=re.S)
+    source = re.sub(r'"(?:\\.|[^"\\])*"', '""', source)
+    return source
+
+
+def require_file(relative: str) -> Path:
+    path = ROOT / relative
+    if not path.is_file():
+        fail(f"Missing required file: {relative}")
+    return path
+
+
+def check_scenes() -> None:
+    manifest = require_file("Assets/StreamingAssets/SceneAssets/Scenes.json")
+    scenes = json.loads(manifest.read_text(encoding="utf-8"))
+    if not isinstance(scenes, list) or not scenes:
+        fail("Scenes.json must contain a nonempty array.")
+        return
+
+    ids: set[str] = set()
+    for entry in scenes:
+        scene_id = entry.get("id", "<missing>")
+        if scene_id in ids:
+            fail(f"Duplicate scene ID: {scene_id}")
+        ids.add(scene_id)
+
+        for key in ("title", "photo", "model"):
+            if not entry.get(key):
+                fail(f"Scene {scene_id} is missing field: {key}")
+
+    assets = ROOT / "Assets/StreamingAssets/SceneAssets"
+    for entry in scenes:
+        scene_id = entry["id"]
+        photo = assets / entry["photo"]
+        if not photo.is_file():
+            warn(f"Scene photo not present locally; fetch_assets.sh downloads it: {photo.relative_to(ROOT)}")
+
+        model_suffix = Path(entry["model"]).suffix.lower()
+        if model_suffix not in SUPPORTED_MODELS:
+            fail(f"Unsupported model format for {scene_id}: {model_suffix}")
+        if not (assets / entry["model"]).is_file():
+            warn(f"Model binary not present locally; fetch_assets.sh must download it: {entry['model']}")
+
+        if entry.get("prop"):
+            prop_suffix = Path(entry["prop"]).suffix.lower()
+            if prop_suffix not in SUPPORTED_MODELS:
+                fail(f"Unsupported prop format for {scene_id}: {prop_suffix}")
+            if not (assets / entry["prop"]).is_file():
+                warn(f"Prop binary not present locally; fetch_assets.sh must download it: {entry['prop']}")
+
+
+def check_csharp() -> None:
+    scripts = ROOT / "Assets/Scripts"
+    csharp_files = sorted(scripts.rglob("*.cs"))
+    if not csharp_files:
+        fail("No C# scripts found under Assets/Scripts.")
+        return
+
+    for path in csharp_files:
+        source = path.read_text(encoding="utf-8")
+        stripped = strip_csharp(source)
+        for open_ch, close_ch in (("{", "}"), ("(", ")"), ("[", "]")):
+            if stripped.count(open_ch) != stripped.count(close_ch):
+                fail(f"Unbalanced {open_ch}{close_ch} in {path.relative_to(ROOT)}")
+        if "namespace PinchDrop." not in source:
+            fail(f"Missing PinchDrop namespace in {path.relative_to(ROOT)}")
+
+
+def check_project_config() -> None:
+    manifest = require_file("Packages/manifest.json")
+    json.loads(manifest.read_text(encoding="utf-8"))
+
+    asmdef = require_file("Assets/Scripts/PinchDrop.Runtime.asmdef")
+    json.loads(asmdef.read_text(encoding="utf-8"))
+
+    android = require_file("Assets/Plugins/Android/AndroidManifest.xml")
+    ET.parse(android)
+
+    tool = require_file("Tools/add_scene.py")
+    ast.parse(tool.read_text(encoding="utf-8"))
+    py_compile.compile(str(tool), doraise=True)
+
+    for required in (
+        "Tools/fetch_assets.sh",
+        "README.md",
+        "AGENTS.md",
+        "LICENSE",
+        "NOTICE",
+    ):
+        require_file(required)
+
+
+def main() -> int:
+    check_scenes()
+    check_csharp()
+    check_project_config()
+
+    for warning in WARNINGS:
+        print(f"WARN: {warning}")
+    if ERRORS:
+        for error in ERRORS:
+            print(f"FAIL: {error}")
+        return 1
+
+    print("PASS: Offline project validation completed.")
+    print("Note: Unity Editor compilation, APK packaging and Quest 3 device tests run on the MacBook.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
