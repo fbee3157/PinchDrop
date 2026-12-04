@@ -1,0 +1,36 @@
+# Agent development notes — PinchDrop Quest
+
+## Scope
+
+This is the Unity C# OpenXR port of upstream xibihe/PinchDrop. Read the upstream Swift files before changing choreography, colors, timing or reveal placement. The Quest target is primary; keep other OpenXR devices supported through adapter interfaces.
+
+## Code rules
+
+1. `PinchDrop.Core` and `PinchDrop.Choreography` must depend only on the XR adapter interfaces, never directly on Meta/PICO classes.
+2. Vendor-specific joint, image-tracking or passthrough code belongs under `Assets/Scripts/PlatformAdapters/<Vendor>/`.
+3. Keep `Scenes.json` field names compatible with upstream; `add_scene.py` relies on them.
+4. Large Gaussian binaries stay out of Git. `Tools/fetch_assets.sh` downloads them on the build machine.
+5. Preserve `LICENSE`, `NOTICE` and `SPZ-LICENSE.txt`; do not remove third-party attribution.
+6. Pure choreography should remain testable without a headset: inputs are hand sample, phone pose, head pose and seed points; outputs are glow records.
+
+## Validation commands
+
+```sh
+python3 Tools/validate_project.py
+```
+
+Editor tests: Unity Window → General → Test Runner → EditMode, using `Assets/Tests/PinchDrop.Tests.asmdef`.
+
+APK build and Quest 3 device tests must run on the MacBook with Unity Android support; this sandbox has no Unity Editor, Android SDK/NDK, C# compiler or ADB.
+
+## Integration TODOs
+
+- Bind XR Hand joints in `MetaHandTrackingAdapter`; compute pinch gap from thumb/index tips against `ChoreographyConfig`.
+- Bind OpenXR reference-image pose in `MetaImageTrackingAdapter`; fall back to manual placement when unsupported.
+- Connect `MetaPassthroughAdapter` to the Quest passthrough composition layer.
+- Replace `DefaultSplatPreviewRenderer`'s diagnostic point mesh with the selected production Gaussian splat renderer while keeping `ISplatRenderer` as the seam.
+- Implement SOG v2, SPZ and PLY decoding hooks in `GaussianSplatLoader`; legacy SPLAT 32-byte parsing is already implemented.
+
+## Scene wiring reminder
+
+The committed source does not contain a serialized Unity scene binary. On first open, create `Assets/Scenes/Main.unity`, add `AppBootstrap`, `SceneController`, `RevealController`, `SceneMenuController` and `PropModelManager` to one bootstrap GameObject, then wire Inspector references as described in `README.md`.
