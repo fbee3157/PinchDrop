@@ -16,3 +16,5 @@ Assets/StreamingAssets/SceneAssets/LeafSamples.json
 Assets/StreamingAssets/SceneAssets/Gallery/*/Photo.jpg
 Assets/StreamingAssets/Phone/*.jpg
 .DS_Store
+__pycache__/
+*.pyc
