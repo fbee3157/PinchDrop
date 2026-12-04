@@ -3,7 +3,10 @@ using UnityEngine;
 
 namespace PinchDrop.Choreography
 {
-    /// <summary>Final scene placement after opening the hand.</summary>
+    /// <summary>
+    /// Final scene placement after opening the hand. Port of upstream Reveal.
+    /// Model faces the release-time viewing direction; scale grows with a critically-damped curve.
+    /// </summary>
     public struct Reveal
     {
         public Vector3 Seed;
@@ -70,8 +73,11 @@ namespace PinchDrop.Choreography
             Vector3 scaledForward = model.GetColumn(2) * scale;
             Vector3 destination = model.GetColumn(3) + offset;
             Vector3 position = Seed + (destination - Seed) * scale;
-            return Matrix4x4.TRS(position, model.rotation, new Vector3(scale, scale, scale))
-                .WithColumn(0, scaledRight).WithColumn(1, scaledUp).WithColumn(2, scaledForward);
+            Matrix4x4 scaled = Matrix4x4.TRS(position, model.rotation, new Vector3(scale, scale, scale));
+            scaled.SetColumn(0, scaledRight);
+            scaled.SetColumn(1, scaledUp);
+            scaled.SetColumn(2, scaledForward);
+            return scaled;
         }
     }
 }
