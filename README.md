@@ -1,5 +1,181 @@
 # PinchDrop Quest — Unity / C# OpenXR Port
 
-Upstream: https://github.com/xibihe/PinchDrop
+> Upstream: [xibihe/PinchDrop](https://github.com/xibihe/PinchDrop) (visionOS / Swift / Metal).
+> This repository ports the interaction and scene-loading logic to Unity C# for Meta Quest 3 and other OpenXR headsets. It does **not** reuse the upstream Metal renderer.
 
-Primary target Meta Quest 3; the code targets OpenXR with adapter interfaces for Quest, PICO and stub fallback. See this README for milestones, MacBook setup, APK packaging and the Quest test checklist.
+## 1. Status and target devices
+
+Primary target: **Meta Quest 3**.
+
+Compatibility-first design:
+
+| Priority | Device / runtime | Status in this port |
+| --- | --- | --- |
+| 1 | Quest 3, Quest 3S, Quest 2, Quest Pro | OpenXR + XR Hands adapters; vendor class skeleton ready for joint binding |
+| 2 | PICO Android headsets | Same hand-tracking interface; PICO adapter skeleton |
+| 3 | Other OpenXR Android / Android XR devices | Core state machine and scene loading run through stub fallback |
+| 4 | PC OpenXR / SteamVR preview | Supported only as editor preview where OpenXR runtime exposes the input |
+
+The MacBook builds the Android APK; the Quest headset runs the installed app. Rust/C++ was not used, per the selected Route A: Unity + C#.
+
+## 2. What was ported
+
+- Scene manifest and StreamingAssets photo/model loading.
+- Bilingual Chinese/English scene metadata.
+- Upstream pinch → palm → open-hand reveal state machine.
+- Photo color sampling, particle glow choreography, reveal placement matrix and damping growth curve.
+- Legacy binary SPLAT point reader with RDF-to-Unity coordinate conversion.
+- Prop points and autumn ginkgo leaf bed generation.
+- XR adapter interfaces for hand tracking, reference-image tracking and passthrough.
+- Android VR manifest, hand-tracking permission and placeholder passthrough permission metadata.
+- Editor-side pure-logic tests and an offline validation script.
+
+## 3. Repository layout
+
+```text
+Assets/
+  Plugins/Android/AndroidManifest.xml
+  Scripts/
+    Core/            App bootstrap, scene library, scene entry, runtime state
+    XR/              Hand, image and passthrough interfaces; platform probe
+    PlatformAdapters/Stub/    No-op fallback adapters
+    PlatformAdapters/Meta/    Quest adapter skeletons
+    PlatformAdapters/Pico/    PICO hand adapter skeleton
+    Choreography/    Pure pickup/reveal state machine, poses, reveal and glow
+    Rendering/       Splat point model, loader, leaf bed, prop manager, preview renderer
+    UI/              Scene menu, placement sliders and localized labels
+  StreamingAssets/
+    SceneAssets/     Scenes.json, photos, leaf data, fetched Gaussian binaries
+    Phone/           Static phone photo gallery
+  Tests/             NUnit editor tests run from Unity Test Runner
+Packages/manifest.json
+ProjectSettings/    Unity 6000.0 project and build scene reference
+Tools/
+  add_scene.py       Pair a photo and Gaussian model for a new scene
+  fetch_assets.sh    Download upstream large Gaussian binaries excluded from Git
+  validate_project.py  Offline JSON/path/C# balance/config validation
+```
+
+## 4. Milestone map
+
+| Milestone | Scope | Files |
+| --- | --- | --- |
+| M0 Foundation | Unity package manifest, runtime state, scene library, app bootstrap | `Core/AppBootstrap.cs`, `Core/SceneLibrary.cs`, `Packages/manifest.json` |
+| M1 XR abstraction | Vendor-neutral interfaces and stub/Meta/PICO probe wiring | `XR/IHandTrackingAdapter.cs`, `XR/IImageTrackingAdapter.cs`, `XR/IPassthroughAdapter.cs`, `XR/PlatformProbe.cs` |
+| M2 Choreography | Config thresholds, phone pose, photo sampler, pure controller, reveal curve and glow output | `Choreography/ChoreographyConfig.cs`, `Choreography/ChoreographyController.cs`, `Choreography/Reveal.cs`, `Choreography/PhotoColorSampler.cs` |
+| M3 Scene and splat loading | Splat point model, scene loader, prop manager, leaf bed, preview mesh renderer | `Rendering/GaussianSplatLoader.cs`, `Rendering/SplatScene.cs`, `Rendering/LeafBed.cs`, `Rendering/DefaultSplatPreviewRenderer.cs` |
+| M4 UI | Scene picker, placement height/depth controls, language label | `UI/SceneMenuController.cs`, `UI/LocalizedText.cs` |
+| M5 Platform hooks | Adapter entry points for Quest hand joints, reference-image pose and passthrough toggle; Android VR manifest | `PlatformAdapters/Meta/*`, `Plugins/Android/AndroidManifest.xml` |
+| M6 Validation and packaging source | Offline validator, NUnit test assembly, asset fetch script, build and device-test checklist in this README | `Tools/validate_project.py`, `Tools/fetch_assets.sh`, `Assets/Tests/*` |
+
+## 5. MacBook setup
+
+### 5.1 Required Unity and Android tools
+
+1. Install Unity Hub and **Unity 6000.0.x**.
+2. Add the Android Build Support module, including Android SDK, NDK and OpenJDK components used by Unity.
+3. Clone this repository on the MacBook.
+4. Download the excluded Gaussian binaries:
+
+```sh
+cd PinchDropQuest
+bash Tools/fetch_assets.sh
+```
+
+The Git repository excludes large `.splat`, `.sog` and leaf sample files; `fetch_assets.sh` keeps an existing local file and downloads any missing upstream asset.
+
+### 5.2 Create the Main scene
+
+Unity generates `Assets/Scenes/Main.unity` when saved; it is not committed as a hand-written text file.
+
+1. Open the project in Unity 6000.0 and let package resolution finish.
+2. Create a new scene: **File → New Scene**.
+3. Save it as `Assets/Scenes/Main.unity`.
+4. Add one empty GameObject named `PinchDropBootstrap`.
+5. Attach these components:
+   - `AppBootstrap`
+   - `SceneController`
+   - `RevealController`
+   - `SceneMenuController`
+   - `PropModelManager`
+   - Optional `DefaultSplatPreviewRenderer`
+6. Wire serialized references in the Inspector: bootstrap, prop manager, reveal controller, menu and scene controller.
+7. Verify **Build Profiles → Scenes** lists `Assets/Scenes/Main.unity`.
+
+## 6. Build the Quest APK
+
+1. Switch the active platform to **Android**.
+2. Set target architecture to **ARM64**.
+3. Select Quest-compatible OpenXR/XR Plug-in settings.
+4. Open **File → Build Profiles → Build**.
+5. Install from Unity or with ADB:
+
+```sh
+adb devices
+adb install -r PinchDrop.apk
+```
+
+Enable Quest developer mode and connect the headset over USB or WiFi ADB before installation.
+
+## 7. Device test checklist
+
+Run these on Quest 3 after installation:
+
+- Cold start loads all four scenes without a missing-manifest error.
+- Headset scene name and phone photo match for the selected scene.
+- Hand tracking appears; thumb-index gap follows the pinch thresholds in `ChoreographyConfig`.
+- Phone/reference pose replacement or tracking fallback loads without crashing.
+- Photo particles move from the tracked photo to the palm.
+- Opening the hand starts the reveal placement and damping scale growth.
+- Height and distance sliders move the reveal scene.
+- Language switch updates Chinese/English labels.
+- Prop splats and autumn leaves are visible when the scene includes them.
+- Reset returns the experience to Idle; a new open-to-pinch gesture starts the next experience.
+
+## 8. Offline validation
+
+This sandbox does not contain Unity Editor, Android SDK/NDK, C# compiler or ADB, so APK compilation and real-headset verification must be run on the MacBook. Before that, the source tree can be checked with:
+
+```sh
+python3 Tools/validate_project.py
+```
+
+The script validates:
+
+- `Scenes.json` schema, unique IDs and referenced local photos.
+- Supported model/prop extensions; missing binaries are warnings because they are fetched separately.
+- C# file brace/parenthesis/bracket balance and `PinchDrop` namespace coverage.
+- Unity package manifest and runtime asmdef JSON.
+- Android XML manifest parse.
+- `add_scene.py` Python syntax and compilation.
+
+Run NUnit checks in Unity through **Window → General → Test Runner → EditMode**.
+
+## 9. Known implementation seams
+
+These areas are isolated interfaces or explicit TODOs for Unity Editor integration:
+
+- **SOG v2, SPZ and Gaussian PLY decoding**: legacy 32-byte SPLAT parsing is implemented; other formats need a Unity-compatible decoder package or custom loader.
+- **Final Gaussian renderer**: `DefaultSplatPreviewRenderer` draws a Unity point-cloud mesh for verification only. It does not perform depth-sorted alpha-blended Gaussian splatting.
+- **Quest hand joints**: `MetaHandTrackingAdapter` exposes the interface; XR Hand joint binding and pinch-gap calculation are the next editor-side integration step.
+- **Reference-image tracking**: `MetaImageTrackingAdapter` stores physical width and scene ID; OpenXR reference-image creation and pose update need runtime binding.
+- **Passthrough**: `MetaPassthroughAdapter` toggles an enabled flag; the FB passthrough composition layer hookup belongs to the Quest runtime integration.
+
+Do not replace these adapter interfaces with vendor-specific code in the `Core` or `Choreography` namespaces.
+
+## 10. Add a custom scene
+
+From the repository root:
+
+```sh
+python3 Tools/add_scene.py "my-photo.jpg" "World.sog" --id my-trip --title "我的旅行" --title-en "My Trip"
+```
+
+The script writes under `Assets/StreamingAssets/SceneAssets` and `Assets/StreamingAssets/Phone`, matching Unity StreamingAssets loading. Use a unique scene ID and keep the phone image pixel-identical to the registered reference.
+
+## 11. Licensing and assets
+
+- Original code and documentation: PolyForm Noncommercial 1.0.0; see `LICENSE`.
+- The four included photographic works, paired models and props are for noncommercial demonstration with PinchDrop; separate reuse or commercial use requires agreement with the upstream author.
+- Third-party notices remain in `NOTICE` and `Assets/StreamingAssets/SceneAssets/SPZ-LICENSE.txt`.
+- This port does not include Apple ML-SHARP code or pretrained weights.
