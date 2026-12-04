@@ -11,7 +11,7 @@ Compatibility-first design:
 
 | Priority | Device / runtime | Status in this port |
 | --- | --- | --- |
-| 1 | Quest 3, Quest 3S, Quest 2, Quest Pro | OpenXR + XR Hands adapters; vendor class skeleton ready for joint binding |
+| 1 | Quest 3, Quest 3S, Quest 2, Quest Pro | OpenXR + XR Hands joint polling; Meta passthrough camera bridge; image observation seam retained |
 | 2 | PICO Android headsets | Same hand-tracking interface; PICO adapter skeleton |
 | 3 | Other OpenXR Android / Android XR devices | Core state machine and scene loading run through stub fallback |
 | 4 | PC OpenXR / SteamVR preview | Supported only as editor preview where OpenXR runtime exposes the input |
@@ -20,13 +20,13 @@ The MacBook builds the Android APK; the Quest headset runs the installed app. Ru
 
 ## 2. What was ported
 
-- Scene manifest and StreamingAssets photo/model loading.
+- Scene manifest and Android/Editor-compatible StreamingAssets async photo/model loading.
 - Bilingual Chinese/English scene metadata.
 - Upstream pinch → palm → open-hand reveal state machine.
 - Photo color sampling, particle glow choreography, reveal placement matrix and damping growth curve.
-- Legacy binary SPLAT point reader with RDF-to-Unity coordinate conversion.
+- Legacy binary SPLAT reader plus common ASCII/binary Gaussian PLY reader with RDF-to-Unity coordinate conversion.
 - Prop points and autumn ginkgo leaf bed generation.
-- XR adapter interfaces for hand tracking, reference-image tracking and passthrough.
+- XR adapter interfaces for hand tracking, reference-image tracking and passthrough; Meta XR Hands polling and camera bindings.
 - Android VR manifest, hand-tracking permission and placeholder passthrough permission metadata.
 - Editor-side pure-logic tests and an offline validation script.
 
@@ -36,10 +36,10 @@ The MacBook builds the Android APK; the Quest headset runs the installed app. Ru
 Assets/
   Plugins/Android/AndroidManifest.xml
   Scripts/
-    Core/            App bootstrap, scene library, scene entry, runtime state
-    XR/              Hand, image and passthrough interfaces; platform probe
+    Core/            App bootstrap, scene library, scene entry, runtime state, streaming asset loader
+    XR/              Hand, image and passthrough interfaces; platform probe and optional vendor bindings
     PlatformAdapters/Stub/    No-op fallback adapters
-    PlatformAdapters/Meta/    Quest adapter skeletons
+    PlatformAdapters/Meta/    Quest adapter implementations
     PlatformAdapters/Pico/    PICO hand adapter skeleton
     Choreography/    Pure pickup/reveal state machine, poses, reveal and glow
     Rendering/       Splat point model, loader, leaf bed, prop manager, preview renderer
@@ -65,7 +65,7 @@ Tools/
 | M2 Choreography | Config thresholds, phone pose, photo sampler, pure controller, reveal curve and glow output | `Choreography/ChoreographyConfig.cs`, `Choreography/ChoreographyController.cs`, `Choreography/Reveal.cs`, `Choreography/PhotoColorSampler.cs` |
 | M3 Scene and splat loading | Splat point model, scene loader, prop manager, leaf bed, preview mesh renderer | `Rendering/GaussianSplatLoader.cs`, `Rendering/SplatScene.cs`, `Rendering/LeafBed.cs`, `Rendering/DefaultSplatPreviewRenderer.cs` |
 | M4 UI | Scene picker, placement height/depth controls, language label | `UI/SceneMenuController.cs`, `UI/LocalizedText.cs` |
-| M5 Platform hooks | Adapter entry points for Quest hand joints, reference-image pose and passthrough toggle; Android VR manifest | `PlatformAdapters/Meta/*`, `Plugins/Android/AndroidManifest.xml` |
+| M5 Platform hooks | Meta XR Hands joint polling, image pose observation bridge, passthrough camera toggle; Android VR manifest | `PlatformAdapters/Meta/*`, `XR/AdapterBindings.cs`, `Plugins/Android/AndroidManifest.xml` |
 | M6 Validation and packaging source | Offline validator, NUnit test assembly, asset fetch script, build and device-test checklist in this README | `Tools/validate_project.py`, `Tools/fetch_assets.sh`, `Assets/Tests/*` |
 
 ## 5. MacBook setup
@@ -82,7 +82,7 @@ cd PinchDropQuest
 bash Tools/fetch_assets.sh
 ```
 
-The Git repository excludes large `.splat`, `.sog` and leaf sample files; `fetch_assets.sh` keeps an existing local file and downloads any missing upstream asset.
+The Git repository excludes large `.splat` and `.sog` binaries; `fetch_assets.sh` keeps an existing local file and downloads any missing upstream asset.
 
 ### 5.2 Create the Main scene
 
@@ -91,7 +91,7 @@ Unity generates `Assets/Scenes/Main.unity` when saved; it is not committed as a 
 1. Open the project in Unity 6000.0 and let package resolution finish.
 2. Create a new scene: **File → New Scene**.
 3. Save it as `Assets/Scenes/Main.unity`.
-4. Add one empty GameObject named `PinchDropBootstrap`.
+4. Add an XR Origin (or XR Rig) with its Main Camera, then add one empty GameObject named `PinchDropBootstrap`.
 5. Attach these components:
    - `AppBootstrap`
    - `SceneController`
@@ -99,8 +99,9 @@ Unity generates `Assets/Scenes/Main.unity` when saved; it is not committed as a 
    - `SceneMenuController`
    - `PropModelManager`
    - Optional `DefaultSplatPreviewRenderer`
-6. Wire serialized references in the Inspector: bootstrap, prop manager, reveal controller, menu and scene controller.
-7. Verify **Build Profiles → Scenes** lists `Assets/Scenes/Main.unity`.
+6. Wire serialized references in the Inspector: bootstrap, XR Origin transform, Main Camera, prop manager, reveal controller, menu and scene controller.
+7. In **Project Settings → XR Plug-in Management → OpenXR**, enable the OpenXR loader and the Meta Quest feature group; enable Hand Tracking and Camera (Passthrough).
+8. Verify **Build Profiles → Scenes** lists `Assets/Scenes/Main.unity`.
 
 ## 6. Build the Quest APK
 
@@ -155,11 +156,10 @@ Run NUnit checks in Unity through **Window → General → Test Runner → EditM
 
 These areas are isolated interfaces or explicit TODOs for Unity Editor integration:
 
-- **SOG v2, SPZ and Gaussian PLY decoding**: legacy 32-byte SPLAT parsing is implemented; other formats need a Unity-compatible decoder package or custom loader.
+- **SOG v2 and SPZ decoding**: legacy 32-byte SPLAT and common Gaussian PLY parsing are implemented; SOG/SPZ still need a Unity-compatible decompressor or decoder package.
 - **Final Gaussian renderer**: `DefaultSplatPreviewRenderer` draws a Unity point-cloud mesh for verification only. It does not perform depth-sorted alpha-blended Gaussian splatting.
-- **Quest hand joints**: `MetaHandTrackingAdapter` exposes the interface; XR Hand joint binding and pinch-gap calculation are the next editor-side integration step.
-- **Reference-image tracking**: `MetaImageTrackingAdapter` stores physical width and scene ID; OpenXR reference-image creation and pose update need runtime binding.
-- **Passthrough**: `MetaPassthroughAdapter` toggles an enabled flag; the FB passthrough composition layer hookup belongs to the Quest runtime integration.
+- **Reference-image tracking**: `MetaImageTrackingAdapter` keeps the upstream confirmation delay and smoothing; a scene-side AR Foundation/OpenXR polling component must call `Observe(Pose, width, sceneId, sampleTime, now)` with each tracked image.
+- **Passthrough composition layers**: `MetaPassthroughAdapter` keeps the camera background transparent and toggles the AR camera manager; custom Meta composition-layer blending can be added through the same adapter seam.
 
 Do not replace these adapter interfaces with vendor-specific code in the `Core` or `Choreography` namespaces.
 
