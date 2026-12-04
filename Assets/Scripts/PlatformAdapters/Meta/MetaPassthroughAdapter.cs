@@ -1,17 +1,61 @@
+using System;
+using UnityEngine;
 using PinchDrop.XR;
 
 namespace PinchDrop.PlatformAdapters.Meta
 {
-    /// <summary>Quest passthrough skeleton over XR_FB_passthrough.</summary>
+    /// <summary>
+    /// Quest passthrough bridge. Unity OpenXR: Meta exposes passthrough through the AR Foundation camera
+    /// subsystem; this adapter keeps the camera background transparent and toggles the AR camera manager
+    /// without taking a hard compile dependency on AR Foundation.
+    /// </summary>
     public class MetaPassthroughAdapter : IPassthroughAdapter
     {
-        public bool Supported { get; private set; } = true;
+        private Camera _camera;
+        private bool _enabled;
+
+        public bool Supported => true;
+
+        public Camera CameraReference
+        {
+            set => _camera = value;
+        }
 
         public void SetEnabled(bool enabled)
         {
-            // TODO(Quest): create/release the passthrough layer and toggle composition visibility.
+            _enabled = enabled;
+            ApplyCameraState();
         }
 
-        public void Tick() { }
+        public void Tick()
+        {
+            if (_camera == null)
+                _camera = Camera.main;
+            ApplyCameraState();
+        }
+
+        private void ApplyCameraState()
+        {
+            if (_camera == null)
+                return;
+
+            if (_enabled)
+            {
+                _camera.clearFlags = CameraClearFlags.SolidColor;
+                Color background = _camera.backgroundColor;
+                background.a = 0f;
+                _camera.backgroundColor = background;
+            }
+
+            Type managerType = Type.GetType("UnityEngine.XR.ARFoundation.ARCameraManager, Unity.XR.ARFoundation");
+            if (managerType == null)
+                return;
+
+            var manager = _camera.GetComponent(managerType);
+            if (manager == null)
+                return;
+
+            managerType.GetProperty("enabled")?.SetValue(manager, _enabled);
+        }
     }
 }
