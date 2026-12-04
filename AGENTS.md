@@ -2,7 +2,7 @@
 
 ## Scope
 
-This is the Unity C# OpenXR port of upstream xibihe/PinchDrop. Read the upstream Swift files before changing choreography, colors, timing or reveal placement. The Quest target is primary; keep other OpenXR devices supported through adapter interfaces.
+This is the Unity C# OpenXR port of upstream [xibihe/PinchDrop](https://github.com/xibihe/PinchDrop). Read the upstream Swift files before changing choreography, colors, timing or reveal placement. The Quest target is primary; keep other OpenXR devices supported through adapter interfaces.
 
 ## Code rules
 
@@ -15,22 +15,23 @@ This is the Unity C# OpenXR port of upstream xibihe/PinchDrop. Read the upstream
 
 ## Validation commands
 
+Offline source check:
+
 ```sh
 python3 Tools/validate_project.py
 ```
 
-Editor tests: Unity Window → General → Test Runner → EditMode, using `Assets/Tests/PinchDrop.Tests.asmdef`.
+Editor tests: Unity **Window → General → Test Runner → EditMode**, using `Assets/Tests/PinchDrop.Tests.asmdef`.
 
 APK build and Quest 3 device tests must run on the MacBook with Unity Android support; this sandbox has no Unity Editor, Android SDK/NDK, C# compiler or ADB.
 
 ## Integration TODOs
 
-- Bind XR Hand joints in `MetaHandTrackingAdapter`; compute pinch gap from thumb/index tips against `ChoreographyConfig`.
-- Bind OpenXR reference-image pose in `MetaImageTrackingAdapter`; fall back to manual placement when unsupported.
-- Connect `MetaPassthroughAdapter` to the Quest passthrough composition layer.
+- Add the scene-side AR Foundation/OpenXR polling component that calls `MetaImageTrackingAdapter.Observe`; fall back to manual placement when image tracking is unsupported.
+- Add custom Meta composition-layer blending to `MetaPassthroughAdapter` only if selective passthrough or layer ordering is required.
 - Replace `DefaultSplatPreviewRenderer`'s diagnostic point mesh with the selected production Gaussian splat renderer while keeping `ISplatRenderer` as the seam.
-- Implement SOG v2, SPZ and PLY decoding hooks in `GaussianSplatLoader`; legacy SPLAT 32-byte parsing is already implemented.
+- Implement SOG v2 and SPZ decompression in `GaussianSplatLoader`; legacy 32-byte SPLAT and common Gaussian PLY parsing are already implemented.
 
 ## Scene wiring reminder
 
-The committed source does not contain a serialized Unity scene binary. On first open, create `Assets/Scenes/Main.unity`, add `AppBootstrap`, `SceneController`, `RevealController`, `SceneMenuController` and `PropModelManager` to one bootstrap GameObject, then wire Inspector references as described in `README.md`.
+The committed source does not contain a serialized Unity scene binary. On first open, create `Assets/Scenes/Main.unity`, add an XR Origin and Main Camera, attach `AppBootstrap`, `SceneController`, `RevealController`, `SceneMenuController` and `PropModelManager` to one bootstrap GameObject, then wire Inspector references as described in `README.md`.
