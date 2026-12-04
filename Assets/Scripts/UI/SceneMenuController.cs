@@ -1,0 +1,46 @@
+using PinchDrop.Core;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace PinchDrop.UI
+{
+    public class SceneMenuController : MonoBehaviour
+    {
+        [SerializeField] private AppBootstrap bootstrap;
+        [SerializeField] private SceneController sceneController;
+        [SerializeField] private Dropdown sceneDropdown;
+        [SerializeField] private Slider heightSlider;
+        [SerializeField] private Slider depthSlider;
+        [SerializeField] private Text languageLabel;
+        private AppLanguage _language = AppLanguage.Chinese;
+
+        private void Awake()
+        {
+            bootstrap = bootstrap ?? GetComponent<AppBootstrap>();
+            if (sceneDropdown != null)
+            {
+                sceneDropdown.ClearOptions();
+                var options = new Dropdown.OptionList();
+                foreach (var scene in bootstrap.Library.Scenes) options.Add(scene.DisplayTitle(_language));
+                sceneDropdown.AddOptions(options);
+                sceneDropdown.onValueChanged.AddListener(OnScenePicked);
+            }
+            if (heightSlider != null) heightSlider.onValueChanged.AddListener(OnHeightChanged);
+            if (depthSlider != null) depthSlider.onValueChanged.AddListener(OnDepthChanged);
+        }
+
+        private void OnScenePicked(int index)
+        {
+            if (index < 0 || index >= bootstrap.Library.Scenes.Count) return;
+            bootstrap.Library.Select(bootstrap.Library.Scenes[index]);
+        }
+        private void OnHeightChanged(float cm) { if (sceneController?.ActiveScene != null) sceneController.ActiveScene.HeightCm = cm; }
+        private void OnDepthChanged(float cm) { if (sceneController?.ActiveScene != null) sceneController.ActiveScene.DepthCm = cm; }
+
+        public void ToggleLanguage()
+        {
+            _language = _language == AppLanguage.Chinese ? AppLanguage.English : AppLanguage.Chinese;
+            if (languageLabel != null) languageLabel.text = _language.Text("语言", "Language");
+        }
+    }
+}
