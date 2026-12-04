@@ -1,0 +1,77 @@
+using System.Collections.Generic;
+using UnityEngine;
+using PinchDrop.Core;
+using PinchDrop.XR;
+
+namespace PinchDrop.Choreography
+{
+    /// <summary>MonoBehaviour bridge between XR adapters and the pure ChoreographyController.</summary>
+    [RequireComponent(typeof(AppBootstrap))]
+    public class RevealController : MonoBehaviour
+    {
+        [SerializeField] private AppBootstrap bootstrap;
+
+        private ChoreographyController _choreography;
+        private PhotoColorSampler _sampler;
+        private readonly List<Glow> _glows = new List<Glow>();
+        private List<Vector3> _seedPoints = new List<Vector3>();
+
+        public IReadOnlyList<Glow> Glows => _glows;
+        public Reveal? ActiveReveal => _choreography?.Reveal;
+
+        private void Awake()
+        {
+            bootstrap = bootstrap ?? GetComponent<AppBootstrap>();
+        }
+
+        public void Prepare(Texture2D photo, IReadOnlyList<Vector3> seedPoints)
+        {
+            _sampler = new PhotoColorSampler(photo);
+            _choreography = new ChoreographyController(_sampler);
+            _seedPoints = new List<Vector3>(seedPoints);
+        }
+
+        private void Update()
+        {
+            if (_choreography == null) return;
+
+            var hand = ToPinchSample(bootstrap.HandAdapter);
+            PhonePose? phone = bootstrap.ImageAdapter.IsTracked
+                ? PhonePose.FromPose(bootstrap.ImageAdapter.TrackedPose, Camera.main != null ? Camera.main.transform.position : Vector3.zero,
+                    bootstrap.ImageAdapter.TrackedWidth, bootstrap.ImageAdapter.TrackedPose.position.ToString())
+                : null;
+
+            _glows.Clear();
+            var result = _choreography.Step(hand, phone,
+                Camera.main != null ? Camera.main.transform.rotation : Quaternion.identity,
+                Camera.main != null ? Camera.main.transform.position : Vector3.zero,
+                _seedPoints, Time.timeAsDouble);
+            _glows.AddRange(result);
+
+            if (_choreography.Reveal.HasValue)
+                bootstrap.SetState(RuntimeState.Revealed);
+            else if (_choreography.IsTransferring)
+                bootstrap.SetState(RuntimeState.Transferring);
+            else if (_choreography.HasReceived)
+                bootstrap.SetState(RuntimeState.Received);
+        }
+
+        private static PinchSample? ToPinchSample(IHandTrackingAdapter hand)
+        {
+            if (hand == null || !hand.IsTracked) return null;
+            return new PinchSample
+            {
+                Center = hand.PalmCenter,
+                Tip = hand.PalmCenter,
+                Gap = hand.PinchGap,
+                Palm = new PalmPose { Center = hand.PalmCenter, Normal = hand.PalmNormal }
+            };
+        }
+
+        public void ResetExperience()
+        {
+            _choreography?.Reset();
+            _glows.Clear();
+        }
+    }
+}
