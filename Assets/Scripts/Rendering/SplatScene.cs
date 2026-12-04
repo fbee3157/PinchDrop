@@ -1,9 +1,11 @@
 using System.Collections.Generic;
+using System.IO;
 using PinchDrop.Core;
 using UnityEngine;
 
 namespace PinchDrop.Rendering
 {
+    /// <summary>Loaded runtime scene: world splats, optional prop splats, placement settings.</summary>
     public class SplatScene
     {
         public SceneEntry Entry { get; private set; }
@@ -14,22 +16,24 @@ namespace PinchDrop.Rendering
         public float HeightCm { get; set; }
         public float DepthCm { get; set; }
 
-        public static SplatScene Load(SceneEntry entry, Texture2D photo, int pointBudget)
+        public static SplatScene Load(SceneEntry entry, Texture2D photo, byte[] worldBytes, byte[] propBytes, int pointBudget)
         {
-            var library = new SceneLibrary();
             var scene = new SplatScene
             {
                 Entry = entry,
                 Photo = photo,
-                WorldPoints = GaussianSplatLoader.Load(library.ModelPath(entry), pointBudget),
+                WorldPoints = GaussianSplatLoader.Load(worldBytes, Path.GetExtension(entry.model), pointBudget),
                 PropPoints = string.IsNullOrEmpty(entry.prop)
                     ? new List<SplatPoint>()
-                    : GaussianSplatLoader.Load(library.PropPath(entry), pointBudget),
+                    : GaussianSplatLoader.Load(propBytes, Path.GetExtension(entry.prop), pointBudget),
                 LeafPoints = new List<SplatPoint>()
             };
             return scene;
         }
 
-        public void SetLeafPoints(List<SplatPoint> leaves) { LeafPoints = leaves ?? new List<SplatPoint>(); }
+        public void SetLeafPoints(List<SplatPoint> leaves)
+        {
+            LeafPoints = leaves ?? new List<SplatPoint>();
+        }
     }
 }
