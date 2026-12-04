@@ -1,0 +1,6 @@
+# Large Gaussian binaries and paired JPEGs are fetched by Tools/fetch_assets.sh on the build machine.
+Assets/StreamingAssets/SceneAssets/Gallery/**/*.splat
+Assets/StreamingAssets/SceneAssets/*.sog
+Assets/StreamingAssets/SceneAssets/Gallery/*/Photo.jpg
+Assets/StreamingAssets/Phone/*.jpg
+.DS_Store
