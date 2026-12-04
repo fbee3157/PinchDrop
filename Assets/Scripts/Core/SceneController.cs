@@ -1,11 +1,15 @@
+using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using PinchDrop.Choreography;
 using PinchDrop.Rendering;
 using UnityEngine;
 
 namespace PinchDrop.Core
 {
+    /// <summary>
+    /// Loads the selected scene: photo texture, world splats, prop splats, placement settings.
+    /// Kept engine-facing; choreography and rendering subscribe to the loaded scene.
+    /// </summary>
     [RequireComponent(typeof(AppBootstrap))]
     public class SceneController : MonoBehaviour
     {
@@ -15,6 +19,8 @@ namespace PinchDrop.Core
         [SerializeField] private LeafLayout leafLayout = LeafLayout.Both;
 
         private PhotoColorSampler _sampler;
+        private Coroutine _loadRoutine;
+        private int _sceneVersion;
 
         public SplatScene ActiveScene { get; private set; }
         public Texture2D LoadedPhoto { get; private set; }
@@ -28,18 +34,51 @@ namespace PinchDrop.Core
         private void OnSceneSelected(SceneEntry entry)
         {
             if (entry == null) return;
-            LoadedPhoto = LoadPhoto(bootstrap.Library.PhotoPath(entry));
-            _sampler = new PhotoColorSampler(LoadedPhoto);
-            ActiveScene = SplatScene.Load(entry, LoadedPhoto, ChoreographyConfig.WorldPointBudget);
+
+            int version = ++_sceneVersion;
+            LoadedPhoto = null;
+            ActiveScene = null;
+            if (_loadRoutine != null)
+                StopCoroutine(_loadRoutine);
+
+            _loadRoutine = StartCoroutine(LoadScene(entry, version));
+        }
+
+        private IEnumerator LoadScene(SceneEntry entry, int version)
+        {
+            Texture2D photo = null;
+            byte[] worldBytes = null;
+            byte[] propBytes = null;
+            byte[] presetBytes = null;
+            byte[] sampleBytes = null;
+
+            yield return StreamingAssetLoader.LoadTexture(bootstrap.Library.PhotoPath(entry), texture => photo = texture);
+            if (version != _sceneVersion || photo == null) yield break;
+
+            yield return StreamingAssetLoader.LoadBytes(bootstrap.Library.ModelPath(entry), data => worldBytes = data);
+            if (version != _sceneVersion) yield break;
+
+            if (!string.IsNullOrEmpty(entry.prop))
+                yield return StreamingAssetLoader.LoadBytes(bootstrap.Library.PropPath(entry), data => propBytes = data);
+
+            if (entry.UsesLeafBed)
+            {
+                string presetPath = System.IO.Path.Combine(Application.streamingAssetsPath, SceneLibrary.SceneFolder, "LeafPreset.json");
+                string samplePath = System.IO.Path.Combine(Application.streamingAssetsPath, SceneLibrary.SceneFolder, "LeafSamples.json");
+                yield return StreamingAssetLoader.LoadBytes(presetPath, data => presetBytes = data);
+                yield return StreamingAssetLoader.LoadBytes(samplePath, data => sampleBytes = data);
+            }
+
+            if (version != _sceneVersion) yield break;
+
+            LoadedPhoto = photo;
+            _sampler = new PhotoColorSampler(photo);
+            ActiveScene = SplatScene.Load(entry, photo, worldBytes, propBytes, ChoreographyConfig.WorldPointBudget);
             ActiveScene.HeightCm = 0f;
             ActiveScene.DepthCm = 0f;
 
             if (entry.UsesLeafBed)
-            {
-                string preset = Path.Combine(Application.streamingAssetsPath, SceneLibrary.SceneFolder, "LeafPreset.json");
-                string samples = Path.Combine(Application.streamingAssetsPath, SceneLibrary.SceneFolder, "LeafSamples.json");
-                ActiveScene.SetLeafPoints(LeafBed.Build(preset, samples, _sampler, leafLayout, 1.0, 1.0));
-            }
+                ActiveScene.SetLeafPoints(LeafBed.Build(presetBytes, sampleBytes, _sampler, leafLayout, 1.0, 1.0));
 
             if (props != null)
             {
@@ -52,20 +91,6 @@ namespace PinchDrop.Core
 
             if (reveal != null)
                 reveal.Prepare(LoadedPhoto, SeedPoints());
-        }
-
-        private static Texture2D LoadPhoto(string path)
-        {
-            if (!File.Exists(path))
-            {
-                Debug.LogError($"[PinchDrop] Missing photo: {path}");
-                return null;
-            }
-            byte[] bytes = File.ReadAllBytes(path);
-            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-            if (!ImageConversion.LoadImage(texture, bytes, false))
-                Debug.LogError("[PinchDrop] Failed to decode photo texture.");
-            return texture;
         }
 
         public List<Vector3> SeedPoints()

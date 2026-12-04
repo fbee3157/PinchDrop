@@ -1,11 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using UnityEngine;
 
 namespace PinchDrop.Core
 {
-    /// <summary>Loads Scenes.json from StreamingAssets and resolves photo/model paths.</summary>
+    /// <summary>
+    /// Loads Scenes.json from StreamingAssets and resolves photo/model paths.
+    /// Port of upstream SceneLibrary.swift; the JSON row schema is unchanged.
+    /// </summary>
     public class SceneLibrary
     {
         public const string SceneFolder = "SceneAssets";
@@ -18,7 +22,6 @@ namespace PinchDrop.Core
 
         public void Load()
         {
-            _scenes.Clear();
             string manifestPath = Path.Combine(Application.streamingAssetsPath, SceneFolder, "Scenes.json");
             if (!File.Exists(manifestPath))
             {
@@ -26,7 +29,21 @@ namespace PinchDrop.Core
                 return;
             }
 
-            string json = File.ReadAllText(manifestPath);
+            LoadFromBytes(File.ReadAllBytes(manifestPath));
+        }
+
+        public void LoadFromBytes(byte[] manifestBytes)
+        {
+            _scenes.Clear();
+            if (manifestBytes == null || manifestBytes.Length == 0)
+            {
+                Debug.LogError("[PinchDrop] Scene manifest bytes were empty.");
+                return;
+            }
+
+            string json = Encoding.UTF8.GetString(manifestBytes);
+            // JsonUtility does not parse a top-level JSON array directly; the wrapper below
+            // mirrors the array after a small load-time unwrap in LoadEntries().
             var wrapper = JsonUtility.FromJson<SceneListWrapper>(WrapArray(json));
             if (wrapper?.scenes == null) return;
 
@@ -37,20 +54,38 @@ namespace PinchDrop.Core
             }
         }
 
-        public SceneEntry Find(string id) => _scenes.Find(s => s.id == id);
+        public SceneEntry Find(string id)
+        {
+            return _scenes.Find(s => s.id == id);
+        }
 
-        public string PhotoPath(SceneEntry entry) =>
-            Path.Combine(Application.streamingAssetsPath, SceneFolder, entry.photo);
+        public string PhotoPath(SceneEntry entry)
+        {
+            return Path.Combine(Application.streamingAssetsPath, SceneFolder, entry.photo);
+        }
 
-        public string ModelPath(SceneEntry entry) =>
-            Path.Combine(Application.streamingAssetsPath, SceneFolder, entry.model);
+        public string ModelPath(SceneEntry entry)
+        {
+            return Path.Combine(Application.streamingAssetsPath, SceneFolder, entry.model);
+        }
 
-        public string PropPath(SceneEntry entry) =>
-            string.IsNullOrEmpty(entry.prop) ? null : Path.Combine(Application.streamingAssetsPath, SceneFolder, entry.prop);
+        public string PropPath(SceneEntry entry)
+        {
+            return string.IsNullOrEmpty(entry.prop)
+                ? null
+                : Path.Combine(Application.streamingAssetsPath, SceneFolder, entry.prop);
+        }
 
-        public void Select(SceneEntry entry) => SceneSelected?.Invoke(entry);
+        public void Select(SceneEntry entry)
+        {
+            SceneSelected?.Invoke(entry);
+        }
 
-        private static string WrapArray(string json) => "{\"scenes\":" + json + "}";
+        // JsonUtility array support: keep the original file an array, and wrap it for the parser.
+        private static string WrapArray(string json)
+        {
+            return "{\"scenes\":" + json + "}";
+        }
 
         [Serializable]
         private class SceneListWrapper

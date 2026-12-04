@@ -1,14 +1,21 @@
 using System;
+using System.Collections;
+using System.IO;
 using UnityEngine;
 using PinchDrop.XR;
 
 namespace PinchDrop.Core
 {
-    /// <summary>Root MonoBehaviour. Owns scene library, runtime state and XR adapter wiring.</summary>
+    /// <summary>
+    /// Root MonoBehaviour. Owns the scene library, runtime state and XR adapter wiring.
+    /// Replaces upstream PinchspaceApp.swift / StageSession.swift session lifecycle.
+    /// </summary>
     public class AppBootstrap : MonoBehaviour
     {
         [Header("Runtime")]
         [SerializeField] private RuntimeState state = RuntimeState.Idle;
+        [SerializeField] private Transform xrOrigin;
+        [SerializeField] private Camera xrCamera;
 
         public SceneLibrary Library { get; private set; }
         public RuntimeState State => state;
@@ -22,11 +29,22 @@ namespace PinchDrop.Core
         private void Awake()
         {
             Library = new SceneLibrary();
-            Library.Load();
+            StartCoroutine(LoadLibrary());
             PlatformProbe.Probe(out var hand, out var image, out var passthrough);
             HandAdapter = hand;
             ImageAdapter = image;
             PassthroughAdapter = passthrough;
+
+            AdapterBindings.BindHandOrigin(HandAdapter, xrOrigin);
+            AdapterBindings.BindPassthroughCamera(PassthroughAdapter, xrCamera);
+        }
+
+        private IEnumerator LoadLibrary()
+        {
+            string manifestPath = Path.Combine(Application.streamingAssetsPath, SceneLibrary.SceneFolder, "Scenes.json");
+            byte[] manifestBytes = null;
+            yield return StreamingAssetLoader.LoadBytes(manifestPath, data => manifestBytes = data);
+            Library.LoadFromBytes(manifestBytes);
         }
 
         private void Update()

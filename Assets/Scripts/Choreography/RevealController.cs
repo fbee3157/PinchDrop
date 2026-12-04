@@ -5,7 +5,10 @@ using PinchDrop.XR;
 
 namespace PinchDrop.Choreography
 {
-    /// <summary>MonoBehaviour bridge between XR adapters and the pure ChoreographyController.</summary>
+    /// <summary>
+    /// MonoBehaviour bridge between XR adapters and the pure <see cref="ChoreographyController"/>.
+    /// Replaces upstream StageRenderer.swift gesture/reveal orchestration.
+    /// </summary>
     [RequireComponent(typeof(AppBootstrap))]
     public class RevealController : MonoBehaviour
     {
@@ -38,7 +41,7 @@ namespace PinchDrop.Choreography
             var hand = ToPinchSample(bootstrap.HandAdapter);
             PhonePose? phone = bootstrap.ImageAdapter.IsTracked
                 ? PhonePose.FromPose(bootstrap.ImageAdapter.TrackedPose, Camera.main != null ? Camera.main.transform.position : Vector3.zero,
-                    bootstrap.ImageAdapter.TrackedWidth, bootstrap.ImageAdapter.TrackedPose.position.ToString())
+                    bootstrap.ImageAdapter.TrackedWidth, bootstrap.ImageAdapter.AnchorId)
                 : null;
 
             _glows.Clear();
