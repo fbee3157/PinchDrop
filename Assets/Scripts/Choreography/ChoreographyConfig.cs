@@ -2,14 +2,19 @@ using UnityEngine;
 
 namespace PinchDrop.Choreography
 {
-    /// <summary>Timing and gesture thresholds ported from upstream CFG. Units: meters, seconds.</summary>
+    /// <summary>
+    /// Timing and gesture thresholds ported from upstream CFG in Choreography.swift.
+    /// Units: meters, seconds. Keep values in sync when tuning the pickup reveal.
+    /// </summary>
     public static class ChoreographyConfig
     {
         public const float ScreenWidthMM = 69f;
-        public const float PinchIn = 0.030f;
-        public const float PinchOut = 0.050f;
-        public const float HandGrace = 0.16f;
-        public const float ImageGrace = 0.26f;
+        public const float PinchIn = 0.030f;   // thumb-index gap below this: pinched.
+        public const float PinchOut = 0.050f;   // gap above this: released.
+        public const int PinchStableFrames = 3; // consecutive frames required before a pinch locks.
+        public const int OpenHandFrames = 3;   // consecutive open frames required before release fires.
+        public const float HandGrace = 0.16f;   // seconds before losing hand cancels pickup.
+        public const float ImageGrace = 0.26f;  // seconds a briefly occluded phone pose is retained.
         public const int PhotoRows = 96;
         public const float PhotoLock = 0.24f;
         public const float PhotoPeel = 0.57f;
