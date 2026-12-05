@@ -83,10 +83,10 @@ def check_scenes() -> None:
 
 
 def check_csharp() -> None:
-    scripts = ROOT / "Assets/Scripts"
+    scripts = ROOT / "Packages/com.pinchdrop.quest/Runtime"
     csharp_files = sorted(scripts.rglob("*.cs"))
     if not csharp_files:
-        fail("No C# scripts found under Assets/Scripts.")
+        fail("No C# scripts found under Packages/com.pinchdrop.quest/Runtime.")
         return
 
     for path in csharp_files:
@@ -103,8 +103,15 @@ def check_project_config() -> None:
     manifest = require_file("Packages/manifest.json")
     json.loads(manifest.read_text(encoding="utf-8"))
 
-    asmdef = require_file("Assets/Scripts/PinchDrop.Runtime.asmdef")
-    json.loads(asmdef.read_text(encoding="utf-8"))
+    for asmdef_rel in (
+        "Packages/com.pinchdrop.quest/Runtime/PinchDrop.Runtime.asmdef",
+        "Packages/com.pinchdrop.quest/Editor/PinchDrop.Editor.asmdef",
+        "Packages/com.pinchdrop.quest/Tests/PinchDrop.Tests.asmdef",
+    ):
+        json.loads(require_file(asmdef_rel).read_text(encoding="utf-8"))
+
+    package_metadata = require_file("Packages/com.pinchdrop.quest/package.json")
+    json.loads(package_metadata.read_text(encoding="utf-8"))
 
     android = require_file("Assets/Plugins/Android/AndroidManifest.xml")
     ET.parse(android)
