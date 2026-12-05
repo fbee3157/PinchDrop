@@ -171,7 +171,8 @@ namespace PinchDrop.UI
             {
                 if (label != null)
                     label.SetLanguage(_language);
-            }        }
+            }
+        }
 
         private void RefreshLabels()
         {
