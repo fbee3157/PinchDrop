@@ -108,6 +108,15 @@ Unity generates `Assets/Scenes/Main.unity` when saved; it is not committed as a 
 7. In **Project Settings → XR Plug-in Management → OpenXR**, enable the OpenXR loader and the Meta Quest feature group; enable Hand Tracking and Camera (Passthrough).
 8. Verify **Build Profiles → Scenes** lists `Assets/Scenes/Main.unity`.
 
+### 5.3 SplatXR renderer wiring
+
+SplatXR is not vendored into this repository. After installing its Unity package from its GitHub release or `package.json`:
+
+1. Add one SplatXR `BaseRendererSplatXR` GameObject for the world splat and another for the prop splat.
+2. Connect the world renderer to `SplatRendererBridge.externalRenderer`; connect both world and prop renderers to `SplatXRBindingAdapter`.
+3. Keep the preview renderer assigned as fallback. The bridge converts loaded points to SplatXR CSV bytes and forwards the reveal placement matrix and world visibility state.
+4. Keep a visible scene around roughly 200k splats; larger scenes should be budgeted before Quest release.
+
 ## 6. Build the Quest APK
 
 1. Switch the active platform to **Android**.
