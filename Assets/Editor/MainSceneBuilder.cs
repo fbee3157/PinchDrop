@@ -39,6 +39,7 @@ namespace PinchDrop.Editor
             var glow = bootstrapGameObject.AddComponent<GlowPointRenderer>();
             var photoSurface = bootstrapGameObject.AddComponent<PhotoSurfaceRenderer>();
             var preview = bootstrapGameObject.AddComponent<DefaultSplatPreviewRenderer>();
+            var splatBinding = bootstrapGameObject.AddComponent<SplatXRBindingAdapter>();
             bootstrapGameObject.AddComponent<TrackedImagePoller>();
 
             MeshFilter worldFilter = CreateFilterChild(bootstrapGameObject.transform, "World Splat Preview Filter");
@@ -60,6 +61,7 @@ namespace PinchDrop.Editor
             Wire(bridge, "previewRenderer", preview);
             Wire(preview, "worldFilter", worldFilter);
             Wire(preview, "propFilter", propFilter);
+            Wire(splatBinding, "bridge", bridge);
 
             Wire(glow, "reveal", reveal);
             Wire(glow, "glowFilter", glowFilter);
