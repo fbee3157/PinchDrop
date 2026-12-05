@@ -63,7 +63,8 @@ namespace PinchDrop.Choreography
                     bootstrap.ImageAdapter.TrackedWidth, bootstrap.ImageAdapter.AnchorId, manualImage, _sampler?.Aspect ?? 1f)
                 : null;
 
-            if (splatRenderer != null)
+            bool gestureControlsVisibility = sceneController == null || !sceneController.DirectProjectionActive;
+            if (splatRenderer != null && gestureControlsVisibility)
                 splatRenderer.SetWorldVisible(_choreography.Reveal.HasValue);
 
             _glows.Clear();
