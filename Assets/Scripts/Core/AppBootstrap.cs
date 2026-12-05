@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.IO;
 using UnityEngine;
+using PinchDrop.Choreography;
 using PinchDrop.XR;
 
 namespace PinchDrop.Core
@@ -27,6 +28,8 @@ namespace PinchDrop.Core
         public event Action<RuntimeState> StateChanged;
         public event Action LibraryReady;
 
+        private RevealController _reveal;
+
         private void Awake()
         {
             Library = new SceneLibrary();
@@ -39,6 +42,7 @@ namespace PinchDrop.Core
             AdapterBindings.BindHandOrigin(HandAdapter, xrOrigin);
             AdapterBindings.BindPassthroughCamera(PassthroughAdapter, xrCamera);
             PassthroughAdapter?.SetEnabled(PassthroughAdapter.Supported);
+            _reveal = GetComponent<RevealController>();
         }
 
         private IEnumerator LoadLibrary()
@@ -67,6 +71,7 @@ namespace PinchDrop.Core
         public void ResetExperience()
         {
             ImageAdapter?.Clear();
+            _reveal?.ResetExperience();
             SetState(RuntimeState.Idle);
         }
     }
