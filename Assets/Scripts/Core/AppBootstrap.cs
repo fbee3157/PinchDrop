@@ -29,6 +29,7 @@ namespace PinchDrop.Core
         public event Action LibraryReady;
 
         private RevealController _reveal;
+        private SceneController _scene;
 
         private void Awake()
         {
@@ -43,6 +44,7 @@ namespace PinchDrop.Core
             AdapterBindings.BindPassthroughCamera(PassthroughAdapter, xrCamera);
             PassthroughAdapter?.SetEnabled(PassthroughAdapter.Supported);
             _reveal = GetComponent<RevealController>();
+            _scene = GetComponent<SceneController>();
         }
 
         private IEnumerator LoadLibrary()
@@ -71,6 +73,7 @@ namespace PinchDrop.Core
         public void ResetExperience()
         {
             ImageAdapter?.Clear();
+            _scene?.ResetExperience();
             _reveal?.ResetExperience();
             SetState(RuntimeState.Idle);
         }
