@@ -88,7 +88,7 @@ namespace PinchDrop.Tests
             Assert.AreEqual(new Vector3(1f, -2f, 3f), parsed[0].Position);
             Assert.AreEqual(source.Color, parsed[0].Color);
             Assert.AreEqual(0.7f, parsed[0].Opacity, 1e-4f);
-            Assert.AreEqual(source.Scale, parsed[0].Scale, 1e-4f);
+            Assert.AreEqual(source.Scale, parsed[0].Scale);
             Assert.AreEqual(source.Rotation, parsed[0].Rotation);
         }
 
@@ -116,7 +116,7 @@ namespace PinchDrop.Tests
             Assert.AreEqual(1, points.Count);
             Assert.AreEqual(new Vector3(1f, -2f, 3f), points[0].Position);
             Assert.AreEqual(178f / 255f, points[0].Opacity, 1e-4f);
-            Assert.AreEqual(new Vector3(0.1f, 0.2f, 0.3f), points[0].Scale, 1e-4f);
+            Assert.AreEqual(new Vector3(0.1f, 0.2f, 0.3f), points[0].Scale);
             Assert.AreEqual(Quaternion.identity, points[0].Rotation);
         }
 
@@ -152,6 +152,18 @@ namespace PinchDrop.Tests
             Assert.AreEqual(13, values.Length);
             foreach (string value in values)
                 Assert.IsTrue(float.IsFinite(float.Parse(value, System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
+        [Test]
+        public void Bridge_AppliesClampedUserScaleToSceneMatrix()
+        {
+            var source = Matrix4x4.TRS(new Vector3(1f, 2f, 3f), Quaternion.identity, new Vector3(2f, 2f, 2f));
+            Matrix4x4 scaled = SplatRendererBridge.ApplyUserScale(source, 2f);
+
+            scaled.Decompose(out Vector3 position, out Quaternion rotation, out Vector3 scale);
+            Assert.AreEqual(new Vector3(1f, 2f, 3f), position);
+            Assert.AreEqual(Quaternion.identity, rotation);
+            Assert.AreEqual(new Vector3(4f, 4f, 4f), scale);
         }
 
         [Test]
