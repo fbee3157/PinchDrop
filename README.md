@@ -99,6 +99,12 @@ Unity generates `Assets/Scenes/Main.unity` when saved; it is not committed as a 
 6. Verify **Build Profiles → Scenes** lists `Assets/Scenes/Main.unity`.
 7. Optional: install SplatXR from its on-disk package, add separate world and prop SplatXR renderer GameObjects, and connect them to `SplatXRBindingAdapter`.
 
+### 5.3 Liquid-glass UI for Quest 3
+
+`Assets/Shaders/GlassUI.shader` implements a Quest-friendly translucent glass panel: a rounded-corner SDF mask, inner edge highlight, top sheen and adjustable tint. `MainSceneBuilder` creates the overlay canvas, glass panel, scene dropdown, height/depth sliders and language label, then wires them to `SceneMenuController`.
+
+This port does **not** run a real-time background refraction or camera blur pass on Quest 3; those passes add render-texture and blur-compositing cost. The shader approximates the liquid-glass appearance with translucency, edge light and sheen. If a later build needs true refraction, add a dedicated background render-texture blur pass behind the canvas and keep it disabled by default. Hand or controller ray interaction with the panel still uses the XR Interaction Toolkit input setup; this shader changes the panel appearance only.
+
 ## 6. Build the Quest APK
 
 1. Switch the active platform to **Android**.
