@@ -104,18 +104,10 @@ Unity generates `Assets/Scenes/Main.unity` when saved; it is not committed as a 
    - `GlowPointRenderer` connected to the `RevealController` for the peel/reveal particle preview
    - `PhotoSurfaceRenderer` for the tracked photo plane's peel/settle/visibility diagnostic quad; create a material from `Assets/Shaders/PhotoSurface.shader` and assign it here
    - Optional `SplatXRBindingAdapter` when the SplatXR package is installed; assign separate world and prop SplatXR renderer GameObjects
+   - Optional `TrackedImagePoller` to forward AR Foundation tracked reference images to the Meta image adapter; omit it when using the Manual preview fallback
 6. Wire serialized references in the Inspector: bootstrap, XR Origin transform, Main Camera, prop manager, reveal controller, menu, scene controller and renderer bridge.
 7. In **Project Settings → XR Plug-in Management → OpenXR**, enable the OpenXR loader and the Meta Quest feature group; enable Hand Tracking and Camera (Passthrough).
 8. Verify **Build Profiles → Scenes** lists `Assets/Scenes/Main.unity`.
-
-### 5.3 SplatXR renderer wiring
-
-SplatXR is not vendored into this repository. After installing its Unity package from its GitHub release or `package.json`:
-
-1. Add one SplatXR `BaseRendererSplatXR` GameObject for the world splat and another for the prop splat.
-2. Connect the world renderer to `SplatRendererBridge.externalRenderer`; connect both world and prop renderers to `SplatXRBindingAdapter`.
-3. Keep the preview renderer assigned as fallback. The bridge converts loaded points to SplatXR CSV bytes and forwards the reveal placement matrix and world visibility state.
-4. Keep a visible scene around roughly 200k splats; larger scenes should be budgeted before Quest release.
 
 ## 6. Build the Quest APK
 
@@ -182,8 +174,8 @@ These areas are isolated interfaces or explicit TODOs for Unity Editor integrati
 | Aras UnityGaussianSplatting | Desktop/editor fallback candidate; not the primary Quest renderer | MIT, PLY/SPZ; supported desktop graphics APIs are D3D12/Vulkan/Metal/Linux Vulkan, while Android/Quest support remains untested in its package notes |
 
 Runtime asset path: legacy 32-byte `.splat` files are parsed in `GaussianSplatLoader`; `SplatPlyWriter` exports standard Gaussian PLY for interchange, and `SplatCsvWriter` exports the SplatXR BaseRenderer CSV format through `SplatRendererBridge`. `.sog` and `.spz` still need a Unity-compatible decoder or an offline conversion step before SplatXR can load them.
-- **Photo plane overlay**: `PhotoSurfaceRenderer` follows the tracked phone pose and receives peel phase, settle and visibility from the pure choreography. `Assets/Shaders/PhotoSurface.shader` supplies a transparent peel material; the final production photo material can replace it while keeping the same transform/peel/visibility binding.
-- **Reference-image tracking**: `MetaImageTrackingAdapter` keeps the upstream confirmation delay and smoothing as a future polling seam. When no tracked reference-image provider is available, `ManualForwardImageTrackingAdapter` keeps a phone pose in front of the Main Camera so the state machine can run; replace it with a scene-side AR Foundation/OpenXR polling bridge when tracked poses are available.
+- **Photo plane overlay**: `PhotoSurfaceRenderer` follows the tracked phone pose and receives peel phase, settle and visibility from the pure choreography. It is a diagnostic quad; the final implementation should use a Unity material/shader that displays the selected photo texture with the peel progress.
+- **Reference-image tracking**: `TrackedImagePoller` reads an AR Foundation `ARTrackedImageManager` by reflection and forwards pose, physical width and reference name to `MetaImageTrackingAdapter`, which keeps the upstream confirmation delay and smoothing. When no tracked provider exists, `ManualForwardImageTrackingAdapter` keeps a phone pose in front of the Main Camera so the state machine can run.
 - **Passthrough composition layers**: `MetaPassthroughAdapter` keeps the camera background transparent and toggles the AR camera manager; custom Meta composition-layer blending can be added through the same adapter seam.
 
 Do not replace these adapter interfaces with vendor-specific code in the `Core` or `Choreography` namespaces.

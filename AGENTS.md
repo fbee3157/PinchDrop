@@ -27,7 +27,7 @@ APK build and Quest 3 device tests must run on the MacBook with Unity Android su
 
 ## Integration TODOs
 
-- Replace `ManualForwardImageTrackingAdapter` with a scene-side AR Foundation/OpenXR polling bridge that calls `MetaImageTrackingAdapter.Observe` when a tracked reference-image provider becomes available.
+- `TrackedImagePoller` forwards AR Foundation tracked images to `MetaImageTrackingAdapter.Observe` by reflection; keep `ManualForwardImageTrackingAdapter` as the no-provider preview fallback. Add an `ARTrackedImageManager` and reference image library to the scene only when a tracked provider is available.
 - Add custom Meta composition-layer blending to `MetaPassthroughAdapter` only if selective passthrough or layer ordering is required.
 - Keep `DefaultSplatPreviewRenderer` as the diagnostic splat fallback through `SplatRendererBridge`; `GlowPointRenderer` previews the choreography glow points from `RevealController`; `PhotoSurfaceRenderer` follows the tracked photo pose with peel/settle/visibility parameters. Bind the selected production renderer (SplatXR recommended for Quest 3) to the bridge's PLY/CSV buffers and paths, placement matrix and reveal progress.
 - Implement SOG v2 and SPZ decompression in `GaussianSplatLoader`; legacy 32-byte SPLAT and common Gaussian PLY parsing are already implemented.
