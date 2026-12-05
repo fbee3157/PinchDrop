@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using PinchDrop.Core;
+using PinchDrop.PlatformAdapters.Manual;
 using PinchDrop.XR;
 
 namespace PinchDrop.Choreography
@@ -39,9 +40,10 @@ namespace PinchDrop.Choreography
             if (_choreography == null) return;
 
             var hand = ToPinchSample(bootstrap.HandAdapter);
+            bool manualImage = bootstrap.ImageAdapter is ManualForwardImageTrackingAdapter;
             PhonePose? phone = bootstrap.ImageAdapter.IsTracked
                 ? PhonePose.FromPose(bootstrap.ImageAdapter.TrackedPose, Camera.main != null ? Camera.main.transform.position : Vector3.zero,
-                    bootstrap.ImageAdapter.TrackedWidth, bootstrap.ImageAdapter.AnchorId)
+                    bootstrap.ImageAdapter.TrackedWidth, bootstrap.ImageAdapter.AnchorId, manualImage)
                 : null;
 
             _glows.Clear();

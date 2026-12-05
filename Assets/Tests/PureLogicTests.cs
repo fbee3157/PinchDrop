@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Text;
 using PinchDrop.Choreography;
 using PinchDrop.Core;
+using PinchDrop.PlatformAdapters.Manual;
 using PinchDrop.PlatformAdapters.Meta;
 using PinchDrop.Rendering;
 using NUnit.Framework;
@@ -53,6 +54,17 @@ namespace PinchDrop.Tests
             adapter.Observe(Pose.identity, 0.069f, "test", 0.0, 0.0);
 
             Assert.AreEqual("test", adapter.AnchorId);
+            Assert.IsFalse(adapter.IsTracked);
+        }
+
+        [Test]
+        public void ManualImageAdapter_StoresReferenceIdentityAndWidth()
+        {
+            var adapter = new ManualForwardImageTrackingAdapter();
+            adapter.RegisterReference(null, 0.069f, "scene");
+
+            Assert.AreEqual("scene", adapter.AnchorId);
+            Assert.AreEqual(0.069f, adapter.TrackedWidth, 1e-6f);
             Assert.IsFalse(adapter.IsTracked);
         }
 

@@ -1,11 +1,16 @@
 using System;
 using UnityEngine;
+using PinchDrop.PlatformAdapters.Manual;
 using PinchDrop.PlatformAdapters.Meta;
 using PinchDrop.PlatformAdapters.Pico;
 using PinchDrop.PlatformAdapters.Stub;
 
 namespace PinchDrop.XR
 {
+    /// <summary>
+    /// Selects adapter implementations at runtime. Meta/Pico implementations are added under
+    /// PlatformAdapters; the stub adapter keeps the app running when a capability is missing.
+    /// </summary>
     public static class PlatformProbe
     {
         public static void Probe(out IHandTrackingAdapter hand, out IImageTrackingAdapter image, out IPassthroughAdapter passthrough)
@@ -17,7 +22,7 @@ namespace PinchDrop.XR
             hand = quest ? new MetaHandTrackingAdapter()
                 : pico ? (IHandTrackingAdapter)new PicoHandTrackingAdapter()
                 : new StubHandTrackingAdapter();
-            image = quest ? new MetaImageTrackingAdapter() : new StubImageTrackingAdapter();
+            image = quest ? new ManualForwardImageTrackingAdapter() : new StubImageTrackingAdapter();
             passthrough = quest ? new MetaPassthroughAdapter() : new StubPassthroughAdapter();
 
             Debug.Log($"[PinchDrop] Platform adapters initialized: {device}");
