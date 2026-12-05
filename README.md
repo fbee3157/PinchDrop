@@ -67,7 +67,7 @@ Tools/
 | M1 XR abstraction | Vendor-neutral interfaces and stub/Meta/PICO probe wiring | `XR/IHandTrackingAdapter.cs`, `XR/IImageTrackingAdapter.cs`, `XR/IPassthroughAdapter.cs`, `XR/PlatformProbe.cs` |
 | M2 Choreography | Config thresholds, phone pose, photo sampler, pure controller, reveal curve and glow output | `Choreography/ChoreographyConfig.cs`, `Choreography/ChoreographyController.cs`, `Choreography/Reveal.cs`, `Choreography/PhotoColorSampler.cs` |
 | M3 Scene and splat loading | Splat point model, scene loader, prop manager, leaf bed, PLY/CSV writers, renderer bridge, optional SplatXR binding adapter, splat preview mesh, glow point renderer and diagnostic photo-surface quad | `Rendering/GaussianSplatLoader.cs`, `Rendering/SplatPlyWriter.cs`, `Rendering/SplatCsvWriter.cs`, `Rendering/SplatRendererBridge.cs`, `Rendering/SplatXRBindingAdapter.cs`, `Rendering/SplatScene.cs`, `Rendering/LeafBed.cs`, `Rendering/DefaultSplatPreviewRenderer.cs`, `Rendering/GlowPointRenderer.cs`, `Rendering/PhotoSurfaceRenderer.cs` |
-| M4 UI | Scene picker, placement height/depth controls, zoom slider, language label | `UI/SceneMenuController.cs`, `UI/LocalizedText.cs` |
+| M4 UI | Scene picker, previous/next buttons, zoom slider and optional placement controls | `UI/SceneMenuController.cs`, `UI/LocalizedText.cs` |
 | M5 Platform hooks | Meta XR Hands joint polling, image pose observation bridge, passthrough camera toggle; Android VR manifest | `PlatformAdapters/Meta/*`, `XR/AdapterBindings.cs`, `Plugins/Android/AndroidManifest.xml` |
 | M6 Validation and packaging source | Offline validator, NUnit test assembly, asset fetch script, Quest APK Editor builder and device-test checklist in this README | `Tools/validate_project.py`, `Tools/fetch_assets.sh`, `Assets/Tests/*`, `Assets/Editor/QuestApkBuilder.cs` |
 
@@ -93,7 +93,7 @@ Unity generates `Assets/Scenes/Main.unity` when saved; it is not committed as a 
 
 1. Open the project in Unity 6000.0 and let package resolution finish.
 2. Run the Editor menu **PinchDrop → Create Main Scene**. `Assets/Editor/MainSceneBuilder.cs` creates the Main Camera, bootstrap GameObject, controller/renderer components, preview MeshFilters, photo-surface material and Build Settings scene entry, then wires the serialized references.
-3. Replace the `XR Origin placeholder` with the project's XR Origin/XR Rig prefab if you are using the XR Interaction Toolkit rig.
+3. Replace the `XR Origin placeholder` with the project's XR Origin/XR Rig prefab and add an XR Ray Interactor so hand or controller rays can press the buttons and slider.
 4. Add an AR Foundation `ARTrackedImageManager` and reference-image library only when a tracked image provider is available. Without that provider, `QuestImageTrackingAdapter` keeps the Manual camera-forward fallback pose so the pinch and reveal sequence can still run.
 5. In **Project Settings → XR Plug-in Management → OpenXR**, enable the OpenXR loader and the Meta Quest feature group; enable Hand Tracking and Camera (Passthrough).
 6. Verify **Build Profiles → Scenes** lists `Assets/Scenes/Main.unity`.
@@ -101,20 +101,43 @@ Unity generates `Assets/Scenes/Main.unity` when saved; it is not committed as a 
 
 ### 5.3 Liquid-glass UI for Quest 3
 
-`Assets/Shaders/GlassUI.shader` implements a Quest-friendly translucent glass panel: a rounded-corner SDF mask, inner edge highlight, top sheen and adjustable tint. `MainSceneBuilder` creates the overlay canvas, glass panel, scene dropdown, height/depth sliders and language label, then wires them to `SceneMenuController`.
+`Assets/Shaders/GlassUI.shader` implements a Quest-friendly translucent glass panel: a rounded-corner SDF mask, inner edge highlight, top sheen and adjustable tint. `MainSceneBuilder` creates the overlay canvas, glass panel, scene dropdown, previous/next buttons, zoom slider and language label, then wires them to `SceneMenuController`.
 
 This port does **not** run a real-time background refraction or camera blur pass on Quest 3; those passes add render-texture and blur-compositing cost. The shader approximates the liquid-glass appearance with translucency, edge light and sheen. If a later build needs true refraction, add a dedicated background render-texture blur pass behind the canvas and keep it disabled by default. Hand or controller ray interaction with the panel still uses the XR Interaction Toolkit input setup; this shader changes the panel appearance only.
 
 ### 5.4 Scene selection, energy particles and free zoom
 
-The headset dropdown has two paths to the same scene:
+The headset has two paths to the same scene:
 
-- **Direct selection:** choose a photo/scene in the menu; `SceneController` loads the world and prop splats and projects the scene immediately without requiring a pinch gesture.
+- **Direct selection:** choose a photo/scene with the previous/next buttons or dropdown; `SceneController` loads the world and prop splats and projects the scene immediately without requiring a pinch gesture.
 - **Gesture reveal:** look at the phone photo, pinch, collect light particles in the palm, then open the hand to expand the Gaussian scene.
 
 `GlowParticle.shader` renders additive radial halos with a bright core. `GlowPointRenderer` keeps a short line trail between each particle's previous and current frame position, and particle lift brightens the core toward white. The existing Bezier arc, ripple and palm-offset motion in `ChoreographyController` remain the particle movement source.
 
 The zoom slider maps a 0.25×–3× scale through `SplatRendererBridge.SetUserScale`. The scale multiplies the reveal placement matrix for both the preview renderer and any bound external SplatXR renderer. Two-handed hand-pinch zoom can be added later through the hand adapter seam; the current Quest-safe control is the menu slider.
+
+### 5.5 Quest feasibility and minimized operation flow
+
+The offline sandbox can run static source validation only; it has no Unity Editor, Android SDK/NDK, C# compiler, ADB or Quest headset. The current feasibility check therefore covers code wiring, manifest/asset paths and pure logic, not an on-device build.
+
+| Area | Current status | Required MacBook / Quest action |
+| --- | --- | --- |
+| Cold-start scene | `SceneController` auto-selects the first usable `.splat`/`.ply` scene. The Autumn `.sog` scene is skipped at startup because SOG decoding is still a decoder seam; this avoids an empty point cloud. | Verify the first loaded scene in the Test Runner and on the headset. |
+| Scene switching | Previous/next buttons switch scenes with one tap; the dropdown remains a fallback control. | Add the XR Ray Interactor/rig in the Editor so hand or controller rays can press the buttons. |
+| Direct projection | The loaded scene is shown immediately. `RevealController` no longer hides the world point cloud every frame while direct projection is enabled. | Confirm direct selection and gesture reveal do not fight over visibility on Quest 3. |
+| Production Gaussian renderer | `DefaultSplatPreviewRenderer` is a diagnostic point cloud, not a depth-sorted Gaussian splat renderer. | Install SplatXR, add separate world and prop renderer GameObjects, and bind them to `SplatXRBindingAdapter`. |
+| Phone image anchoring | The Manual camera-forward fallback keeps the pinch/reveal state machine running when no tracked-image provider is available. | Choose and wire a real image-tracking provider if physical phone anchoring is required; the current Meta OpenXR/AR Foundation combination still uses the fallback in this port. |
+| SOG / SPZ decoding | Legacy 32-byte SPLAT and PLY parsing are implemented; SOG v2 and SPZ remain hooks. | Convert SOG to PLY/SPLAT offline or add a Unity-compatible decoder before relying on the Autumn scene. |
+| Passthrough composition | `MetaPassthroughAdapter` switches the AR camera manager through reflection. | Enable the OpenXR Meta Camera (Passthrough) feature and place an AR Camera Manager on the Main Camera in the Editor scene. |
+| Runtime assets | Large `.splat`, `.ply`, photo and leaf binaries are excluded from Git. | Run `bash Tools/fetch_assets.sh` on the MacBook before building the APK. |
+
+Minimal headset flow after the Editor scene has been created:
+
+1. Launch the app; the first usable scene appears without opening a menu dropdown.
+2. Tap `‹ 上一张` / `下一张 ›` to switch scenes; drag the zoom slider between 0.25× and 3×.
+3. The pinch gesture remains optional: look at the phone photo, pinch to collect light particles in the palm, then open the hand to expand the Gaussian scene.
+
+Height and depth placement sliders are retained as optional advanced controls; they are not required for the basic Quest experience.
 
 ## 6. Build the Quest APK
 
@@ -135,7 +158,8 @@ Enable Quest developer mode and connect the headset over USB or WiFi ADB before 
 
 Run these on Quest 3 after installation:
 
-- Cold start loads all four scenes without a missing-manifest error.
+- Cold start loads the scene manifest and opens the first usable legacy SPLAT/PLY scene; the SOG scene remains pending decoder support.
+- The XR Origin/rig and XR Ray Interactor can operate the previous/next buttons and zoom slider.
 - Selecting a scene in the headset menu projects its Gaussian scene directly.
 - Headset scene name and phone photo match for the selected scene.
 - Hand tracking appears; thumb-index gap follows the pinch thresholds in `ChoreographyConfig`.
