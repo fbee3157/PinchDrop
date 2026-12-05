@@ -7,7 +7,7 @@ This is the Unity C# OpenXR port of upstream [xibihe/PinchDrop](https://github.c
 ## Code rules
 
 1. `PinchDrop.Core` and `PinchDrop.Choreography` must depend only on the XR adapter interfaces, never directly on Meta/PICO classes.
-2. Vendor-specific joint, image-tracking or passthrough code belongs under `Assets/Scripts/PlatformAdapters/<Vendor>/`.
+2. Vendor-specific joint, image-tracking or passthrough code belongs under `Packages/com.pinchdrop.quest/Runtime/PlatformAdapters/<Vendor>/`.
 3. Keep `Scenes.json` field names compatible with upstream; `add_scene.py` relies on them.
 4. Large Gaussian binaries stay out of Git. `Tools/fetch_assets.sh` downloads them on the build machine.
 5. Preserve `LICENSE`, `NOTICE` and `SPZ-LICENSE.txt`; do not remove third-party attribution.
@@ -21,7 +21,7 @@ Offline source check:
 python3 Tools/validate_project.py
 ```
 
-Editor tests: Unity **Window → General → Test Runner → EditMode**, using `Assets/Tests/PinchDrop.Tests.asmdef`.
+Editor tests: Unity **Window → General → Test Runner → EditMode**, using `Packages/com.pinchdrop.quest/Tests/PinchDrop.Tests.asmdef`.
 
 APK build and Quest 3 device tests must run on the MacBook with Unity Android support; this sandbox has no Unity Editor, Android SDK/NDK, C# compiler or ADB.
 
