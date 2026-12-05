@@ -1,0 +1,94 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace PinchDrop.Rendering
+{
+    /// <summary>
+    /// Backend-neutral splat renderer seam. The preview mesh always works in Editor/PlayMode;
+    /// when SplatXR or another external renderer is installed, the bridge exposes its converted
+    /// PLY paths, placement matrix and reveal progress for a small vendor-side adapter to bind.
+    /// Keeping this wrapper here avoids a hard compile dependency on an external package.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public class SplatRendererBridge : MonoBehaviour, ISplatRenderer
+    {
+        [SerializeField] private SplatRendererBackend backend = SplatRendererBackend.Preview;
+        [SerializeField] private DefaultSplatPreviewRenderer previewRenderer;
+        [SerializeField] private Object externalRenderer;
+
+        private readonly List<SplatPoint> _world = new List<SplatPoint>();
+        private readonly List<SplatPoint> _prop = new List<SplatPoint>();
+        private Matrix4x4 _sceneMatrix = Matrix4x4.identity;
+
+        public string WorldPlyPath { get; private set; }
+        public string PropPlyPath { get; private set; }
+        public string WorldCsvPath { get; private set; }
+        public string PropCsvPath { get; private set; }
+        public byte[] WorldPlyBytes { get; private set; }
+        public byte[] PropPlyBytes { get; private set; }
+        public byte[] WorldCsvBytes { get; private set; }
+        public byte[] PropCsvBytes { get; private set; }
+        public SplatRendererBackend Backend => backend;
+        public Object ExternalRenderer => externalRenderer;
+        public IReadOnlyList<SplatPoint> WorldPoints => _world;
+        public IReadOnlyList<SplatPoint> PropPoints => _prop;
+        public Matrix4x4 SceneMatrix => _sceneMatrix;
+
+        public void LoadWorld(List<SplatPoint> worldPoints)
+        {
+            _world.Clear();
+            if (worldPoints != null)
+                _world.AddRange(worldPoints);
+
+            WorldPlyBytes = SplatPlyWriter.Write(_world);
+            WorldCsvBytes = SplatCsvWriter.Write(_world);
+            WorldPlyPath = SplatPlyWriter.WriteTempFile(_world, $"{gameObject.name}-world");
+            WorldCsvPath = SplatCsvWriter.WriteTempFile(_world, $"{gameObject.name}-world");
+            if (previewRenderer != null)
+                previewRenderer.LoadWorld(_world);
+        }
+
+        public void LoadProp(List<SplatPoint> propPoints)
+        {
+            _prop.Clear();
+            if (propPoints != null)
+                _prop.AddRange(propPoints);
+
+            PropPlyBytes = SplatPlyWriter.Write(_prop);
+            PropCsvBytes = SplatCsvWriter.Write(_prop);
+            PropPlyPath = SplatPlyWriter.WriteTempFile(_prop, $"{gameObject.name}-prop");
+            PropCsvPath = SplatCsvWriter.WriteTempFile(_prop, $"{gameObject.name}-prop");
+            if (previewRenderer != null)
+                previewRenderer.LoadProp(_prop);
+        }
+
+        public void Place(Matrix4x4 sceneMatrix)
+        {
+            _sceneMatrix = sceneMatrix;
+            if (previewRenderer != null)
+                previewRenderer.Place(sceneMatrix);
+        }
+
+        public void SetRevealProgress(float progress)
+        {
+            if (previewRenderer != null)
+                previewRenderer.SetRevealProgress(progress);
+        }
+
+        public void Clear()
+        {
+            _world.Clear();
+            _prop.Clear();
+            WorldPlyPath = null;
+            PropPlyPath = null;
+            WorldCsvPath = null;
+            PropCsvPath = null;
+            WorldPlyBytes = null;
+            PropPlyBytes = null;
+            WorldCsvBytes = null;
+            PropCsvBytes = null;
+            if (previewRenderer != null)
+                previewRenderer.Clear();
+        }
+    }
+}
