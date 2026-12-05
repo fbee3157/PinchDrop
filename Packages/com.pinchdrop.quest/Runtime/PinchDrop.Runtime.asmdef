@@ -2,9 +2,9 @@
     "name": "PinchDrop.Runtime",
     "rootNamespace": "PinchDrop",
     "references": [
-    "Unity.XR.Hands",
-    "UnityEngine.UI"
-  ],
+        "Unity.XR.Hands",
+        "UnityEngine.UI"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
