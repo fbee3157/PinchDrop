@@ -54,7 +54,14 @@ namespace PinchDrop.XR
         {
             if (_manager == null || _trackablesProperty == null || bootstrap == null)
                 return;
-            if (!(bootstrap.ImageAdapter is MetaImageTrackingAdapter meta))
+
+            MetaImageTrackingAdapter meta = null;
+            if (bootstrap.ImageAdapter is QuestImageTrackingAdapter questImage)
+                meta = questImage.Meta;
+            else if (bootstrap.ImageAdapter is MetaImageTrackingAdapter directMeta)
+                meta = directMeta;
+
+            if (meta == null)
                 return;
 
             if (_trackablesProperty.GetValue(_manager) is IEnumerable trackables)

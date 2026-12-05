@@ -121,6 +121,17 @@ namespace PinchDrop.Tests
         }
 
         [Test]
+        public void QuestImageAdapter_KeepsMetaAndManualAdapters()
+        {
+            var adapter = new QuestImageTrackingAdapter();
+            adapter.RegisterReference(null, 0.069f, "scene");
+
+            Assert.IsNotNull(adapter.Meta);
+            Assert.AreEqual("scene", adapter.AnchorId);
+            adapter.Clear();
+        }
+
+        [Test]
         public void CsvWriter_ProducesSplatxrCompatibleColumns()
         {
             var source = new SplatPoint

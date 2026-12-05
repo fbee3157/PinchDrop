@@ -1,6 +1,5 @@
 using System;
 using UnityEngine;
-using PinchDrop.PlatformAdapters.Manual;
 using PinchDrop.PlatformAdapters.Meta;
 using PinchDrop.PlatformAdapters.Pico;
 using PinchDrop.PlatformAdapters.Stub;
@@ -22,7 +21,7 @@ namespace PinchDrop.XR
             hand = quest ? new MetaHandTrackingAdapter()
                 : pico ? (IHandTrackingAdapter)new PicoHandTrackingAdapter()
                 : new StubHandTrackingAdapter();
-            image = quest ? new ManualForwardImageTrackingAdapter() : new StubImageTrackingAdapter();
+            image = quest ? new QuestImageTrackingAdapter() : new StubImageTrackingAdapter();
             passthrough = quest ? new MetaPassthroughAdapter() : new StubPassthroughAdapter();
 
             Debug.Log($"[PinchDrop] Platform adapters initialized: {device}");
