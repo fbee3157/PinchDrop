@@ -6,7 +6,7 @@
   <uses-feature android:name="oculus.software.handtracking" android:required="false" />
   <uses-feature android:name="android.hardware.vr.headset" android:required="true" />
 
-  <application android:label="PinchDrop" android:icon="@mipmap/ic_launcher">
+  <application android:label="PinchDrop" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">
     <activity android:name="com.unity3d.player.UnityPlayerActivity"
               android:exported="true"
               android:launchMode="singleTask"
