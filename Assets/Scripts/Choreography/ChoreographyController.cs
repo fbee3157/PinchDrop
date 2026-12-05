@@ -54,6 +54,7 @@ namespace PinchDrop.Choreography
         private double? _receivedAt;
         private bool _peelFromRight;
         public Reveal? Reveal { get; private set; }
+        public PhotoSurface? Surface { get; private set; }
 
         public bool IsTransferring => _start != null && _receivedAt == null && Reveal == null;
         public bool HasReceived => _receivedAt != null && Reveal == null;
@@ -92,6 +93,7 @@ namespace PinchDrop.Choreography
         {
             Cancel();
             Reveal = null;
+            Surface = null;
             _armed = false;
             _lastTracked = double.NegativeInfinity;
             _lastPhotoSeen = double.NegativeInfinity;
@@ -277,7 +279,8 @@ namespace PinchDrop.Choreography
                     Radius = PickupRadius(caught.Dot) * (1f + spread * 0.43f),
                     Color = caught.Dot.Color,
                     Softness = 0.44f,
-                    Lift = 0.29f + spread * 0.22f
+                    Lift = 0.29f + spread * 0.22f,
+                    Motion = direction
                 });
             }
             return result;
@@ -318,13 +321,20 @@ namespace PinchDrop.Choreography
             float radius = cellRadius * (1f + 0.44f * free) * photoTone + PickupRadius(dot) * (1f - photoTone);
             float screenLight = dot.Brightness * (1f - Smooth(0f, 0.15f, p));
 
+            Vector3 motion = landing - center;
+            if (motion.sqrMagnitude > 1e-8f)
+                motion.Normalize();
+            else
+                motion = palm.Normal;
+
             return new Glow
             {
                 Center = new Vector4(point.x, point.y, point.z, opacity),
                 Radius = radius,
                 Color = dot.Color,
                 Softness = 0.38f,
-                Lift = screenLight + 0.20f * (1f - photoTone)
+                Lift = screenLight + 0.20f * (1f - photoTone),
+                Motion = motion
             };
         }
 
