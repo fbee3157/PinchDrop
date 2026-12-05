@@ -9,16 +9,11 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-
-try:
-    import cv2
-except ImportError:  # pragma: no cover - cleanup is optional on machines without OpenCV
-    cv2 = None
 
 CROP_BOX = (255, 165, 1195, 1115)
 PAD_RATIO = 1.16
+AVATAR_SCALE = 0.72
 DENSITIES = {
     "mipmap-mdpi": 48,
     "mipmap-hdpi": 72,
@@ -28,33 +23,6 @@ DENSITIES = {
 }
 
 
-def clean_halftone_background(im: Image.Image) -> Image.Image:
-    if cv2 is None:
-        return im
-
-    arr = np.array(im)
-    original = arr.copy()
-    red = (
-        (arr[:, :, 0] > 150)
-        & (arr[:, :, 1] < 130)
-        & (arr[:, :, 2] < 130)
-    )
-    dark = (
-        (arr[:, :, 0] < 100)
-        & (arr[:, :, 1] < 100)
-        & (arr[:, :, 2] < 100)
-    )
-    component_count, labels, stats, _ = cv2.connectedComponentsWithStats(
-        dark.astype("uint8"), 8
-    )
-    for label in range(1, component_count):
-        area = stats[label, cv2.CC_STAT_AREA]
-        if area < 120:
-            arr[labels == label] = 255
-    arr[red] = original[red]
-    return Image.fromarray(arr)
-
-
 def build_source_icon(source: Image.Image) -> Image.Image:
     bust = source.convert("RGB").crop(CROP_BOX)
     padded = Image.new(
@@ -62,15 +30,17 @@ def build_source_icon(source: Image.Image) -> Image.Image:
         (int(bust.width * PAD_RATIO), int(bust.height * PAD_RATIO)),
         "white",
     )
+    avatar = bust.resize(
+        (int(bust.width * AVATAR_SCALE), int(bust.height * AVATAR_SCALE)),
+        Image.Resampling.LANCZOS,
+    )
     padded.paste(
-        bust,
+        avatar,
         (
-            (padded.width - bust.width) // 2,
-            (padded.height - bust.height) // 2,
+            (padded.width - avatar.width) // 2,
+            (padded.height - avatar.height) // 2,
         ),
     )
-    padded = clean_halftone_background(padded)
-
     # Low-opacity emboss gives the flat line art a lightly raised badge feel.
     embossed = padded.filter(ImageFilter.EMBOSS)
     relief = Image.blend(padded, embossed, 0.18)
