@@ -23,6 +23,7 @@ namespace PinchDrop.UI
         private void Awake()
         {
             bootstrap = bootstrap ?? GetComponent<AppBootstrap>();
+            sceneController = sceneController ?? GetComponent<SceneController>();
             bootstrap.LibraryReady += InitializeMenu;
 
             if (heightSlider != null)

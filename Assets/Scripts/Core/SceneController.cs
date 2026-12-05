@@ -29,6 +29,7 @@ namespace PinchDrop.Core
         private void Awake()
         {
             bootstrap = bootstrap ?? GetComponent<AppBootstrap>();
+            reveal = reveal ?? GetComponent<RevealController>();
             bootstrap.LibraryReady += OnLibraryReady;
         }
 
