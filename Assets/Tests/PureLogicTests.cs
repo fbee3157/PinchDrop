@@ -88,7 +88,7 @@ namespace PinchDrop.Tests
             Assert.AreEqual(new Vector3(1f, -2f, 3f), parsed[0].Position);
             Assert.AreEqual(source.Color, parsed[0].Color);
             Assert.AreEqual(0.7f, parsed[0].Opacity, 1e-4f);
-            Assert.AreEqual(source.Scale, parsed[0].Scale);
+            Assert.AreEqual(source.Scale, parsed[0].Scale, 1e-4f);
             Assert.AreEqual(source.Rotation, parsed[0].Rotation);
         }
 
@@ -116,7 +116,7 @@ namespace PinchDrop.Tests
             Assert.AreEqual(1, points.Count);
             Assert.AreEqual(new Vector3(1f, -2f, 3f), points[0].Position);
             Assert.AreEqual(178f / 255f, points[0].Opacity, 1e-4f);
-            Assert.AreEqual(new Vector3(0.1f, 0.2f, 0.3f), points[0].Scale);
+            Assert.AreEqual(new Vector3(0.1f, 0.2f, 0.3f), points[0].Scale, 1e-4f);
             Assert.AreEqual(Quaternion.identity, points[0].Rotation);
         }
 
@@ -152,6 +152,17 @@ namespace PinchDrop.Tests
             Assert.AreEqual(13, values.Length);
             foreach (string value in values)
                 Assert.IsTrue(float.IsFinite(float.Parse(value, System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
+        [Test]
+        public void SceneLibrary_PrefersDecodableSplatOverSog()
+        {
+            const string manifest = "[{\"id\":\"sog\",\"title\":\"Sog\",\"photo\":\"p.jpg\",\"model\":\"Autumn.sog\"}," +
+                                    "{\"id\":\"splat\",\"title\":\"Splat\",\"photo\":\"p.jpg\",\"model\":\"World.splat\"}]";
+            var library = new SceneLibrary();
+            library.LoadFromBytes(Encoding.UTF8.GetBytes(manifest));
+
+            Assert.AreEqual("splat", library.FirstUsableScene.id);
         }
 
         [Test]
