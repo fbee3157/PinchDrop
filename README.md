@@ -65,7 +65,7 @@ Tools/
 | M0 Foundation | Unity package manifest, runtime state, scene library, app bootstrap | `Core/AppBootstrap.cs`, `Core/SceneLibrary.cs`, `Packages/manifest.json` |
 | M1 XR abstraction | Vendor-neutral interfaces and stub/Meta/PICO probe wiring | `XR/IHandTrackingAdapter.cs`, `XR/IImageTrackingAdapter.cs`, `XR/IPassthroughAdapter.cs`, `XR/PlatformProbe.cs` |
 | M2 Choreography | Config thresholds, phone pose, photo sampler, pure controller, reveal curve and glow output | `Choreography/ChoreographyConfig.cs`, `Choreography/ChoreographyController.cs`, `Choreography/Reveal.cs`, `Choreography/PhotoColorSampler.cs` |
-| M3 Scene and splat loading | Splat point model, scene loader, prop manager, leaf bed, PLY/CSV writers, renderer bridge, optional SplatXR binding adapter, splat preview mesh and glow point renderer | `Rendering/GaussianSplatLoader.cs`, `Rendering/SplatPlyWriter.cs`, `Rendering/SplatCsvWriter.cs`, `Rendering/SplatRendererBridge.cs`, `Rendering/SplatXRBindingAdapter.cs`, `Rendering/SplatScene.cs`, `Rendering/LeafBed.cs`, `Rendering/DefaultSplatPreviewRenderer.cs`, `Rendering/GlowPointRenderer.cs` |
+| M3 Scene and splat loading | Splat point model, scene loader, prop manager, leaf bed, PLY/CSV writers, renderer bridge, optional SplatXR binding adapter, splat preview mesh, glow point renderer and diagnostic photo-surface quad | `Rendering/GaussianSplatLoader.cs`, `Rendering/SplatPlyWriter.cs`, `Rendering/SplatCsvWriter.cs`, `Rendering/SplatRendererBridge.cs`, `Rendering/SplatXRBindingAdapter.cs`, `Rendering/SplatScene.cs`, `Rendering/LeafBed.cs`, `Rendering/DefaultSplatPreviewRenderer.cs`, `Rendering/GlowPointRenderer.cs`, `Rendering/PhotoSurfaceRenderer.cs` |
 | M4 UI | Scene picker, placement height/depth controls, language label | `UI/SceneMenuController.cs`, `UI/LocalizedText.cs` |
 | M5 Platform hooks | Meta XR Hands joint polling, image pose observation bridge, passthrough camera toggle; Android VR manifest | `PlatformAdapters/Meta/*`, `XR/AdapterBindings.cs`, `Plugins/Android/AndroidManifest.xml` |
 | M6 Validation and packaging source | Offline validator, NUnit test assembly, asset fetch script, build and device-test checklist in this README | `Tools/validate_project.py`, `Tools/fetch_assets.sh`, `Assets/Tests/*` |
@@ -102,6 +102,7 @@ Unity generates `Assets/Scenes/Main.unity` when saved; it is not committed as a 
    - `PropModelManager`
    - `SplatRendererBridge` with an optional `DefaultSplatPreviewRenderer`
    - `GlowPointRenderer` connected to the `RevealController` for the peel/reveal particle preview
+   - `PhotoSurfaceRenderer` for the tracked photo plane's peel/settle/visibility diagnostic quad
    - Optional `SplatXRBindingAdapter` when the SplatXR package is installed; assign separate world and prop SplatXR renderer GameObjects
 6. Wire serialized references in the Inspector: bootstrap, XR Origin transform, Main Camera, prop manager, reveal controller, menu, scene controller and renderer bridge.
 7. In **Project Settings → XR Plug-in Management → OpenXR**, enable the OpenXR loader and the Meta Quest feature group; enable Hand Tracking and Camera (Passthrough).
@@ -172,6 +173,7 @@ These areas are isolated interfaces or explicit TODOs for Unity Editor integrati
 | Aras UnityGaussianSplatting | Desktop/editor fallback candidate; not the primary Quest renderer | MIT, PLY/SPZ; supported desktop graphics APIs are D3D12/Vulkan/Metal/Linux Vulkan, while Android/Quest support remains untested in its package notes |
 
 Runtime asset path: legacy 32-byte `.splat` files are parsed in `GaussianSplatLoader`; `SplatPlyWriter` exports standard Gaussian PLY for interchange, and `SplatCsvWriter` exports the SplatXR BaseRenderer CSV format through `SplatRendererBridge`. `.sog` and `.spz` still need a Unity-compatible decoder or an offline conversion step before SplatXR can load them.
+- **Photo plane overlay**: `PhotoSurfaceRenderer` follows the tracked phone pose and receives peel phase, settle and visibility from the pure choreography. It is a diagnostic quad; the final implementation should use a Unity material/shader that displays the selected photo texture with the peel progress.
 - **Reference-image tracking**: `MetaImageTrackingAdapter` keeps the upstream confirmation delay and smoothing as a future polling seam. When no tracked reference-image provider is available, `ManualForwardImageTrackingAdapter` keeps a phone pose in front of the Main Camera so the state machine can run; replace it with a scene-side AR Foundation/OpenXR polling bridge when tracked poses are available.
 - **Passthrough composition layers**: `MetaPassthroughAdapter` keeps the camera background transparent and toggles the AR camera manager; custom Meta composition-layer blending can be added through the same adapter seam.
 
