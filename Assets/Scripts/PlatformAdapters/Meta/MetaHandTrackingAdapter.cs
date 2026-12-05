@@ -10,8 +10,8 @@ namespace PinchDrop.PlatformAdapters.Meta
 {
     /// <summary>
     /// Quest hand adapter backed by Unity XR Hands. Thumb-index distance supplies <see cref="PinchGap"/>;
-    /// the tracked Palm joint supplies palm center and normal. The XR Origin transform converts
-    /// subsystem-local joint poses to world space.
+    /// the palm pose is built from wrist, knuckle and fingertip joints following upstream StageRenderer.
+    /// The XR Origin transform converts subsystem-local joint poses to world space.
     /// </summary>
     public class MetaHandTrackingAdapter : IHandTrackingAdapter
     {
@@ -44,14 +44,14 @@ namespace PinchDrop.PlatformAdapters.Meta
                 return;
 
             IsTracked = true;
-            bool hasPalm = TryGetJoint(hand, XRHandJointID.Palm, out Pose palmPose);
             bool hasThumb = TryGetJoint(hand, XRHandJointID.ThumbTip, out Pose thumbPose);
             bool hasIndex = TryGetJoint(hand, XRHandJointID.IndexTip, out Pose indexPose);
+            bool hasPalm = TryBuildPalm(hand, out Vector3 palmCenterLocal, out Vector3 palmNormalLocal);
 
             Vector3 rootPosition = hand.rootPose.position;
-            PalmCenter = _origin != null ? _origin.TransformPoint(rootPosition) : rootPosition;
+            PalmCenter = _origin != null ? _origin.TransformPoint(hasPalm ? palmCenterLocal : rootPosition) : rootPosition;
             PalmNormal = hasPalm
-                ? (_origin != null ? _origin.TransformDirection(palmPose.rotation * Vector3.up) : palmPose.rotation * Vector3.up)
+                ? (_origin != null ? _origin.TransformDirection(palmNormalLocal) : palmNormalLocal)
                 : Vector3.up;
 
             if (!hasThumb || !hasIndex)
@@ -70,6 +70,27 @@ namespace PinchDrop.PlatformAdapters.Meta
                 _wasPinched = false;
                 OnRelease?.Invoke();
             }
+        }
+
+        private bool TryBuildPalm(XRHand hand, out Vector3 centerLocal, out Vector3 normalLocal)
+        {
+            centerLocal = Vector3.zero;
+            normalLocal = Vector3.up;
+
+            if (!TryGetJoint(hand, XRHandJointID.Wrist, out Pose wristPose)) return false;
+            if (!TryGetJoint(hand, XRHandJointID.MiddleProximal, out Pose middlePose)) return false;
+            if (!TryGetJoint(hand, XRHandJointID.IndexProximal, out Pose indexPose)) return false;
+            if (!TryGetJoint(hand, XRHandJointID.LittleProximal, out Pose littlePose)) return false;
+
+            Vector3 along = middlePose.position - wristPose.position;
+            Vector3 radialToUlnar = indexPose.position - littlePose.position;
+            Vector3 normal = Vector3.Cross(radialToUlnar, along);
+            if (normal.sqrMagnitude < 1e-8f) return false;
+
+            normal.Normalize();
+            centerLocal = wristPose.position + along * 0.57f + normal * 0.021f;
+            normalLocal = normal;
+            return true;
         }
 
         private void RefreshSubsystem()

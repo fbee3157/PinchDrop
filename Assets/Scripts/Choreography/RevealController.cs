@@ -15,6 +15,7 @@ namespace PinchDrop.Choreography
     public class RevealController : MonoBehaviour
     {
         [SerializeField] private AppBootstrap bootstrap;
+        [SerializeField] private SceneController sceneController;
         [SerializeField] private SplatRendererBridge splatRenderer;
 
         private ChoreographyController _choreography;
@@ -66,7 +67,10 @@ namespace PinchDrop.Choreography
                 bootstrap.SetState(RuntimeState.Revealed);
                 if (splatRenderer != null)
                 {
-                    splatRenderer.Place(reveal.Model(Time.timeAsDouble));
+                    float heightCm = sceneController?.ActiveScene?.HeightCm ?? 0f;
+                    float depthCm = sceneController?.ActiveScene?.DepthCm ?? 0f;
+                    Vector3 offset = reveal.PlacementOffset(heightCm, depthCm);
+                    splatRenderer.Place(reveal.Model(Time.timeAsDouble, offset));
                     splatRenderer.SetRevealProgress(reveal.Progress(Time.timeAsDouble));
                 }
             }
