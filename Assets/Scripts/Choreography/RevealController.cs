@@ -122,7 +122,7 @@ namespace PinchDrop.Choreography
 
         private static PinchSample? ToPinchSample(IHandTrackingAdapter hand)
         {
-            if (hand == null || !hand.IsTracked) return null;
+            if (hand == null || !hand.IsTracked || hand.IsGestureSuppressed) return null;
             return new PinchSample
             {
                 Center = hand.PalmCenter,
