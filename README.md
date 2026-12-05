@@ -1,5 +1,7 @@
 # PinchDrop Quest — Unity / C# OpenXR Port
 
+[中文 README](README.zh-CN.md)
+
 > Upstream: [xibihe/PinchDrop](https://github.com/xibihe/PinchDrop) (visionOS / Swift / Metal).
 > This repository ports the interaction and scene-loading logic to Unity C# for Meta Quest 3 and other OpenXR headsets. It does **not** reuse the upstream Metal renderer.
 
