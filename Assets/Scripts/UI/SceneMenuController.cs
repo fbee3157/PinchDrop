@@ -17,6 +17,7 @@ namespace PinchDrop.UI
         [SerializeField] private Slider heightSlider;
         [SerializeField] private Slider depthSlider;
         [SerializeField] private Text languageLabel;
+        [SerializeField] private List<LocalizedText> localizedTexts = new List<LocalizedText>();
 
         private AppLanguage _language = AppLanguage.Chinese;
 
@@ -72,6 +73,11 @@ namespace PinchDrop.UI
             _language = _language == AppLanguage.Chinese ? AppLanguage.English : AppLanguage.Chinese;
             if (languageLabel != null)
                 languageLabel.text = _language.Text("语言", "Language");
+            foreach (var label in localizedTexts)
+            {
+                if (label != null)
+                    label.SetLanguage(_language);
+            }
         }
     }
 }
