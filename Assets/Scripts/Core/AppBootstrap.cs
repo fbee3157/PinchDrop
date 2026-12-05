@@ -49,7 +49,7 @@ namespace PinchDrop.Core
                 manualImage.CameraReference = xrCamera;
             else if (ImageAdapter is QuestImageTrackingAdapter questImage)
                 questImage.BindCamera(xrCamera);
-            PassthroughAdapter?.SetEnabled(PassthroughAdapter.Supported);
+            PassthroughAdapter?.SetEnabled(PassthroughAdapter?.Supported ?? false);
             _reveal = GetComponent<RevealController>();
             _scene = GetComponent<SceneController>();
         }
