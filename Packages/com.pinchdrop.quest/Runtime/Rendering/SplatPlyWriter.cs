@@ -75,7 +75,10 @@ namespace PinchDrop.Rendering
             writer.Write(ColorToDirectCoefficient(point.Color.r));
             writer.Write(ColorToDirectCoefficient(point.Color.g));
             writer.Write(ColorToDirectCoefficient(point.Color.b));
-            writer.Write(Mathf.Clamp01(point.Opacity));
+            // Standard Gaussian PLY stores opacity as logit; GaussianSplatLoader sigmoids it back.
+            // Writing raw opacity would make the roundtrip and SplatXR consumption wrong.
+            float logit = Mathf.Log(Mathf.Max(point.Opacity, 1e-6f) / Mathf.Max(1f - point.Opacity, 1e-6f));
+            writer.Write(Mathf.Clamp(logit, -20f, 20f));
 
             writer.Write(Mathf.Log(Mathf.Max(point.Scale.x, 1e-6f)));
             writer.Write(Mathf.Log(Mathf.Max(point.Scale.y, 1e-6f)));
