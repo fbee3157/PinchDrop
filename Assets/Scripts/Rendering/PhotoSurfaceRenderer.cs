@@ -38,9 +38,9 @@ namespace PinchDrop.Rendering
 
             gameObject.SetActive(true);
             var data = surface.Value;
-            Vector3 center = data.Center;
-            Vector3 right = data.HalfRight;
-            Vector3 up = data.HalfUp;
+            Vector3 center = new Vector3(data.Center.x, data.Center.y, data.Center.z);
+            Vector3 right = new Vector3(data.HalfRight.x, data.HalfRight.y, data.HalfRight.z);
+            Vector3 up = new Vector3(data.HalfUp.x, data.HalfUp.y, data.HalfUp.z);
             Vector3 normal = Vector3.Cross(right, up).normalized;
 
             transform.position = center;
