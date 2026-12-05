@@ -87,7 +87,7 @@ namespace PinchDrop.Rendering
             return kept.Count == 0 ? points : kept;
         }
 
-        /// <summary>Legacy SPLAT: xyz f32, rgba u8, scale xyz f32, quaternion xyzw f32 (32 bytes).</summary>
+        /// <summary>Legacy SPLAT: xyz f32, scale xyz f32, rgba u8, compressed rotation u8x4 (32 bytes).</summary>
         private static List<SplatPoint> ReadLegacySplat(byte[] bytes)
         {
             var points = new List<SplatPoint>();
@@ -108,14 +108,14 @@ namespace PinchDrop.Rendering
                 float sx = BitConverter.ToSingle(bytes, offset + 16);
                 float sy = BitConverter.ToSingle(bytes, offset + 20);
                 float sz = BitConverter.ToSingle(bytes, offset + 24);
-                float qx = BitConverter.ToSingle(bytes, offset + 28);
-                float qy = BitConverter.ToSingle(bytes, offset + 29);
-                float qz = BitConverter.ToSingle(bytes, offset + 30);
-                float qw = BitConverter.ToSingle(bytes, offset + 31);
+
+                // Rotation is four signed-byte components (real, imag x/y/z), matching upstream
+                // DotSplatEncodedPoint; each component is stored as value + 128.
+                Quaternion rotation = DecodeCompressedQuaternion(
+                    bytes[offset + 28], bytes[offset + 29], bytes[offset + 30], bytes[offset + 31]);
 
                 // Source camera axes: X right, Y down, Z forward -> Unity Y up.
                 Vector3 position = new Vector3(x, -y, z);
-                Quaternion rotation = NormalizeQuaternion(qx, qy, qz, qw);
                 points.Add(new SplatPoint
                 {
                     Position = position,
@@ -342,6 +342,17 @@ namespace PinchDrop.Rendering
             float length = Mathf.Sqrt(x * x + y * y + z * z + w * w);
             if (length < 1e-6f) return Quaternion.identity;
             return new Quaternion(x / length, y / length, z / length, w / length);
+        }
+
+        private static Quaternion DecodeCompressedQuaternion(byte realByte, byte imagX, byte imagY, byte imagZ)
+        {
+            float real = realByte - 128f;
+            float x = imagX - 128f;
+            float y = imagY - 128f;
+            float z = imagZ - 128f;
+            float length = Mathf.Sqrt(real * real + x * x + y * y + z * z);
+            if (length < 1e-6f) return Quaternion.identity;
+            return new Quaternion(x / length, y / length, z / length, real / length);
         }
     }
 }

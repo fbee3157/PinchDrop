@@ -37,6 +37,10 @@ namespace PinchDrop.UI
         {
             if (bootstrap != null)
                 bootstrap.LibraryReady -= InitializeMenu;
+            if (heightSlider != null)
+                heightSlider.onValueChanged.RemoveListener(OnHeightChanged);
+            if (depthSlider != null)
+                depthSlider.onValueChanged.RemoveListener(OnDepthChanged);
         }
 
         private void InitializeMenu()

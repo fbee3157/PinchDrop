@@ -93,6 +93,34 @@ namespace PinchDrop.Tests
         }
 
         [Test]
+        public void Loader_ParsesLegacyEncodedSplatRecord()
+        {
+            var bytes = new byte[32];
+            BitConverter.GetBytes(1f).CopyTo(bytes, 0);
+            BitConverter.GetBytes(2f).CopyTo(bytes, 4);
+            BitConverter.GetBytes(3f).CopyTo(bytes, 8);
+            bytes[12] = 120;
+            bytes[13] = 180;
+            bytes[14] = 220;
+            bytes[15] = 178;
+            BitConverter.GetBytes(0.1f).CopyTo(bytes, 16);
+            BitConverter.GetBytes(0.2f).CopyTo(bytes, 20);
+            BitConverter.GetBytes(0.3f).CopyTo(bytes, 24);
+            bytes[28] = 129;
+            bytes[29] = 128;
+            bytes[30] = 128;
+            bytes[31] = 128;
+
+            var points = GaussianSplatLoader.Load(bytes, ".splat", 100);
+
+            Assert.AreEqual(1, points.Count);
+            Assert.AreEqual(new Vector3(1f, -2f, 3f), points[0].Position);
+            Assert.AreEqual(178f / 255f, points[0].Opacity, 1e-4f);
+            Assert.AreEqual(new Vector3(0.1f, 0.2f, 0.3f), points[0].Scale, 1e-4f);
+            Assert.AreEqual(Quaternion.identity, points[0].Rotation);
+        }
+
+        [Test]
         public void CsvWriter_ProducesSplatxrCompatibleColumns()
         {
             var source = new SplatPoint
