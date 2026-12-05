@@ -18,6 +18,7 @@ namespace PinchDrop.Core
         [SerializeField] private RevealController reveal;
         [SerializeField] private SplatRendererBridge splatRenderer;
         [SerializeField] private LeafLayout leafLayout = LeafLayout.Both;
+        [SerializeField] private bool projectSceneOnSelect = true;
 
         private PhotoColorSampler _sampler;
         private Coroutine _loadRoutine;
@@ -110,7 +111,7 @@ namespace PinchDrop.Core
                 splatRenderer.LoadWorld(ActiveScene.WorldPoints);
                 splatRenderer.LoadProp(ActiveScene.PropPoints);
                 splatRenderer.Place(Matrix4x4.identity);
-                splatRenderer.SetWorldVisible(false);
+                splatRenderer.SetWorldVisible(projectSceneOnSelect);
             }
 
             bootstrap.ImageAdapter.RegisterReference(LoadedPhoto,

@@ -1,21 +1,24 @@
 using System.Collections.Generic;
 using PinchDrop.Core;
+using PinchDrop.Rendering;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace PinchDrop.UI
 {
     /// <summary>
-    /// In-headset scene menu: scene picker, reveal height/depth, language toggle.
+    /// In-headset scene menu: scene picker, reveal height/depth, zoom and language toggle.
     /// Replaces upstream SwiftUI Controls panel. Bind buttons/sliders in the Unity scene.
     /// </summary>
     public class SceneMenuController : MonoBehaviour
     {
         [SerializeField] private AppBootstrap bootstrap;
         [SerializeField] private SceneController sceneController;
+        [SerializeField] private SplatRendererBridge splatRenderer;
         [SerializeField] private Dropdown sceneDropdown;
         [SerializeField] private Slider heightSlider;
         [SerializeField] private Slider depthSlider;
+        [SerializeField] private Slider zoomSlider;
         [SerializeField] private Text languageLabel;
         [SerializeField] private List<LocalizedText> localizedTexts = new List<LocalizedText>();
 
@@ -25,12 +28,15 @@ namespace PinchDrop.UI
         {
             bootstrap = bootstrap ?? GetComponent<AppBootstrap>();
             sceneController = sceneController ?? GetComponent<SceneController>();
+            splatRenderer = splatRenderer ?? GetComponent<SplatRendererBridge>();
             bootstrap.LibraryReady += InitializeMenu;
 
             if (heightSlider != null)
                 heightSlider.onValueChanged.AddListener(OnHeightChanged);
             if (depthSlider != null)
                 depthSlider.onValueChanged.AddListener(OnDepthChanged);
+            if (zoomSlider != null)
+                zoomSlider.onValueChanged.AddListener(OnZoomChanged);
         }
 
         private void OnDestroy()
@@ -41,6 +47,8 @@ namespace PinchDrop.UI
                 heightSlider.onValueChanged.RemoveListener(OnHeightChanged);
             if (depthSlider != null)
                 depthSlider.onValueChanged.RemoveListener(OnDepthChanged);
+            if (zoomSlider != null)
+                zoomSlider.onValueChanged.RemoveListener(OnZoomChanged);
         }
 
         private void InitializeMenu()
@@ -70,6 +78,12 @@ namespace PinchDrop.UI
         private void OnDepthChanged(float cm)
         {
             if (sceneController?.ActiveScene != null) sceneController.ActiveScene.DepthCm = cm;
+        }
+
+        private void OnZoomChanged(float scale)
+        {
+            if (splatRenderer != null)
+                splatRenderer.SetUserScale(scale);
         }
 
         public void ToggleLanguage()

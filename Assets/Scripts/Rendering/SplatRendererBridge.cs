@@ -17,10 +17,13 @@ namespace PinchDrop.Rendering
         [SerializeField] private Object externalRenderer;
 
         private const int RecommendedSplatxrSplatCount = 200000;
+        public const float MinimumUserScale = 0.25f;
+        public const float MaximumUserScale = 3f;
 
         private readonly List<SplatPoint> _world = new List<SplatPoint>();
         private readonly List<SplatPoint> _prop = new List<SplatPoint>();
         private Matrix4x4 _sceneMatrix = Matrix4x4.identity;
+        private float _userScale = 1f;
 
         public string WorldPlyPath { get; private set; }
         public string PropPlyPath { get; private set; }
@@ -35,6 +38,13 @@ namespace PinchDrop.Rendering
         public IReadOnlyList<SplatPoint> WorldPoints => _world;
         public IReadOnlyList<SplatPoint> PropPoints => _prop;
         public Matrix4x4 SceneMatrix => _sceneMatrix;
+        public float UserScale => _userScale;
+
+        public void SetUserScale(float scale)
+        {
+            _userScale = Mathf.Clamp(scale, MinimumUserScale, MaximumUserScale);
+            Place(_sceneMatrix);
+        }
 
         public void LoadWorld(List<SplatPoint> worldPoints)
         {
@@ -69,16 +79,26 @@ namespace PinchDrop.Rendering
         public void Place(Matrix4x4 sceneMatrix)
         {
             _sceneMatrix = sceneMatrix;
+            Matrix4x4 scaledMatrix = ApplyUserScale(sceneMatrix, _userScale);
+
             if (previewRenderer != null)
-                previewRenderer.Place(sceneMatrix);
+                previewRenderer.Place(scaledMatrix);
 
             var externalGameObject = GetExternalGameObject();
-            if (externalGameObject != null && sceneMatrix != Matrix4x4.identity)
+            if (externalGameObject != null && scaledMatrix != Matrix4x4.identity)
             {
-                sceneMatrix.Decompose(out Vector3 position, out Quaternion rotation, out Vector3 scale);
+                scaledMatrix.Decompose(out Vector3 position, out Quaternion rotation, out Vector3 scale);
                 externalGameObject.transform.SetLocalPositionAndRotation(position, rotation);
                 externalGameObject.transform.localScale = scale;
             }
+        }
+
+        public static Matrix4x4 ApplyUserScale(Matrix4x4 source, float userScale)
+        {
+            source.Decompose(out Vector3 position, out Quaternion rotation, out Vector3 sourceScale);
+            float clamped = Mathf.Clamp(userScale, MinimumUserScale, MaximumUserScale);
+            Vector3 scaledScale = sourceScale * clamped;
+            return Matrix4x4.TRS(position, rotation, scaledScale);
         }
 
         public void SetRevealProgress(float progress)
