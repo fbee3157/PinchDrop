@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-CROP_BOX = (220, 115, 1240, 1135)
+CROP_BOX = (220, 140, 1240, 1135)
 PAD_RATIO = 1.16
 DENSITIES = {
     "mipmap-mdpi": 48,
