@@ -9,7 +9,13 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+
+try:
+    import cv2
+except ImportError:  # pragma: no cover - cleanup is optional on machines without OpenCV
+    cv2 = None
 
 CROP_BOX = (255, 165, 1195, 1115)
 PAD_RATIO = 1.16
@@ -20,6 +26,33 @@ DENSITIES = {
     "mipmap-xxhdpi": 144,
     "mipmap-xxxhdpi": 192,
 }
+
+
+def clean_halftone_background(im: Image.Image) -> Image.Image:
+    if cv2 is None:
+        return im
+
+    arr = np.array(im)
+    original = arr.copy()
+    red = (
+        (arr[:, :, 0] > 150)
+        & (arr[:, :, 1] < 130)
+        & (arr[:, :, 2] < 130)
+    )
+    dark = (
+        (arr[:, :, 0] < 100)
+        & (arr[:, :, 1] < 100)
+        & (arr[:, :, 2] < 100)
+    )
+    component_count, labels, stats, _ = cv2.connectedComponentsWithStats(
+        dark.astype("uint8"), 8
+    )
+    for label in range(1, component_count):
+        area = stats[label, cv2.CC_STAT_AREA]
+        if area < 120:
+            arr[labels == label] = 255
+    arr[red] = original[red]
+    return Image.fromarray(arr)
 
 
 def build_source_icon(source: Image.Image) -> Image.Image:
@@ -36,6 +69,7 @@ def build_source_icon(source: Image.Image) -> Image.Image:
             (padded.height - bust.height) // 2,
         ),
     )
+    padded = clean_halftone_background(padded)
 
     # Low-opacity emboss gives the flat line art a lightly raised badge feel.
     embossed = padded.filter(ImageFilter.EMBOSS)
@@ -43,26 +77,47 @@ def build_source_icon(source: Image.Image) -> Image.Image:
     return relief.filter(ImageFilter.GaussianBlur(0.4))
 
 
+def badge_mask(size: int) -> Image.Image:
+    inset = size // 12
+    radius = size // 6
+    mask = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (inset, inset, size - inset - 1, size - inset - 1),
+        radius=radius,
+        fill=255,
+    )
+    return mask
+
+
 def add_depth(icon: Image.Image, size: int) -> Image.Image:
     base = icon.resize((size, size), Image.Resampling.LANCZOS).convert("RGBA")
+    mask = badge_mask(size)
+
     shadow = Image.new("RGBA", (size, size), (255, 255, 255, 0))
-    shadow_alpha = Image.new("L", (size, size), 0)
-    ImageDraw.Draw(shadow_alpha).ellipse(
-        (size // 10, size // 10, size - size // 10 - 1, size - size // 10 - 1),
-        fill=120,
-    )
     shadow_layer = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    shadow_layer.putalpha(shadow_alpha)
+    shadow_layer.putalpha(mask)
     shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(max(4, size // 32)))
     shadow.alpha_composite(shadow_layer)
-    return Image.alpha_composite(shadow, base)
+
+    outline = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+    inset = size // 12
+    stroke = max(1, size // 96)
+    ImageDraw.Draw(outline).rounded_rectangle(
+        (inset, inset, size - inset - 1, size - inset - 1),
+        radius=size // 6,
+        outline=(150, 165, 180, 190),
+        width=stroke,
+    )
+
+    result = Image.alpha_composite(shadow, base)
+    return Image.alpha_composite(result, outline)
 
 
 def save_round_icon(icon: Image.Image, size: int, path: Path) -> None:
     rgba = add_depth(icon, size)
-    mask = Image.new("L", (size, size), 0)
-    ImageDraw.Draw(mask).ellipse((0, 0, size - 1, size - 1), fill=255)
-    rgba.putalpha(mask)
+    circular_mask = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(circular_mask).ellipse((0, 0, size - 1, size - 1), fill=255)
+    rgba.putalpha(circular_mask)
     rgba.save(path, optimize=True)
 
 
@@ -85,7 +140,9 @@ def main() -> int:
         out_dir = res / density
         out_dir.mkdir(parents=True, exist_ok=True)
         square = add_depth(icon, size)
-        square.convert("RGB").save(out_dir / "ic_launcher.png", optimize=True)
+        white_background = Image.new("RGB", square.size, "white")
+        white_background.paste(square, mask=square.getchannel("A"))
+        white_background.save(out_dir / "ic_launcher.png", optimize=True)
         save_round_icon(icon, size, out_dir / "ic_launcher_round.png")
 
     docs = args.project_root / "docs/assets"
