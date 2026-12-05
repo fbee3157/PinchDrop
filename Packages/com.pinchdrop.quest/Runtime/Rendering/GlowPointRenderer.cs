@@ -99,7 +99,7 @@ namespace PinchDrop.Rendering
                     color.b = (byte)Mathf.RoundToInt(Mathf.Lerp(color.b, 255f, glow.Lift));
                 }
 
-                color.a = (byte)Mathf.Clamp(Mathf.RoundToInt(glow.Center.w * 255f), 0, 255);
+                color.a = (byte)Mathf.Clamp((int)(glow.Center.w * 255f), 0, 255);
                 colors.Add(color);
             }
         }
