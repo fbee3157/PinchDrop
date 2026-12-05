@@ -25,6 +25,7 @@ The MacBook builds the Android APK; the Quest headset runs the installed app. Ru
 - Upstream pinch → palm → open-hand reveal state machine.
 - Photo color sampling, particle glow choreography, reveal placement matrix and damping growth curve.
 - Legacy binary SPLAT reader plus common ASCII/binary Gaussian PLY reader with RDF-to-Unity coordinate conversion.
+- Standard Gaussian PLY writer, SplatXR-compatible CSV writer and backend-neutral renderer bridge for an external Quest splat renderer.
 - Prop points and autumn ginkgo leaf bed generation.
 - XR adapter interfaces for hand tracking, reference-image tracking and passthrough; Meta XR Hands polling and camera bindings.
 - Android VR manifest, hand-tracking permission and placeholder passthrough permission metadata.
@@ -42,7 +43,7 @@ Assets/
     PlatformAdapters/Meta/    Quest adapter implementations
     PlatformAdapters/Pico/    PICO hand adapter skeleton
     Choreography/    Pure pickup/reveal state machine, poses, reveal and glow
-    Rendering/       Splat point model, loader, leaf bed, prop manager, preview renderer
+    Rendering/       Splat point model, loader, PLY/CSV writers, renderer bridge, leaf bed, prop manager, preview renderer
     UI/              Scene menu, placement sliders and localized labels
   StreamingAssets/
     SceneAssets/     Scenes.json, photos, leaf data, fetched Gaussian binaries
@@ -63,7 +64,7 @@ Tools/
 | M0 Foundation | Unity package manifest, runtime state, scene library, app bootstrap | `Core/AppBootstrap.cs`, `Core/SceneLibrary.cs`, `Packages/manifest.json` |
 | M1 XR abstraction | Vendor-neutral interfaces and stub/Meta/PICO probe wiring | `XR/IHandTrackingAdapter.cs`, `XR/IImageTrackingAdapter.cs`, `XR/IPassthroughAdapter.cs`, `XR/PlatformProbe.cs` |
 | M2 Choreography | Config thresholds, phone pose, photo sampler, pure controller, reveal curve and glow output | `Choreography/ChoreographyConfig.cs`, `Choreography/ChoreographyController.cs`, `Choreography/Reveal.cs`, `Choreography/PhotoColorSampler.cs` |
-| M3 Scene and splat loading | Splat point model, scene loader, prop manager, leaf bed, preview mesh renderer | `Rendering/GaussianSplatLoader.cs`, `Rendering/SplatScene.cs`, `Rendering/LeafBed.cs`, `Rendering/DefaultSplatPreviewRenderer.cs` |
+| M3 Scene and splat loading | Splat point model, scene loader, prop manager, leaf bed, PLY/CSV writers, renderer bridge, optional SplatXR binding adapter and preview mesh renderer | `Rendering/GaussianSplatLoader.cs`, `Rendering/SplatPlyWriter.cs`, `Rendering/SplatCsvWriter.cs`, `Rendering/SplatRendererBridge.cs`, `Rendering/SplatXRBindingAdapter.cs`, `Rendering/SplatScene.cs`, `Rendering/LeafBed.cs`, `Rendering/DefaultSplatPreviewRenderer.cs` |
 | M4 UI | Scene picker, placement height/depth controls, language label | `UI/SceneMenuController.cs`, `UI/LocalizedText.cs` |
 | M5 Platform hooks | Meta XR Hands joint polling, image pose observation bridge, passthrough camera toggle; Android VR manifest | `PlatformAdapters/Meta/*`, `XR/AdapterBindings.cs`, `Plugins/Android/AndroidManifest.xml` |
 | M6 Validation and packaging source | Offline validator, NUnit test assembly, asset fetch script, build and device-test checklist in this README | `Tools/validate_project.py`, `Tools/fetch_assets.sh`, `Assets/Tests/*` |
@@ -98,8 +99,9 @@ Unity generates `Assets/Scenes/Main.unity` when saved; it is not committed as a 
    - `RevealController`
    - `SceneMenuController`
    - `PropModelManager`
-   - Optional `DefaultSplatPreviewRenderer`
-6. Wire serialized references in the Inspector: bootstrap, XR Origin transform, Main Camera, prop manager, reveal controller, menu and scene controller.
+   - `SplatRendererBridge` with an optional `DefaultSplatPreviewRenderer`
+   - Optional `SplatXRBindingAdapter` when the SplatXR package is installed; assign separate world and prop SplatXR renderer GameObjects
+6. Wire serialized references in the Inspector: bootstrap, XR Origin transform, Main Camera, prop manager, reveal controller, menu, scene controller and renderer bridge.
 7. In **Project Settings → XR Plug-in Management → OpenXR**, enable the OpenXR loader and the Meta Quest feature group; enable Hand Tracking and Camera (Passthrough).
 8. Verify **Build Profiles → Scenes** lists `Assets/Scenes/Main.unity`.
 
@@ -157,7 +159,17 @@ Run NUnit checks in Unity through **Window → General → Test Runner → EditM
 These areas are isolated interfaces or explicit TODOs for Unity Editor integration:
 
 - **SOG v2 and SPZ decoding**: legacy 32-byte SPLAT and common Gaussian PLY parsing are implemented; SOG/SPZ still need a Unity-compatible decompressor or decoder package.
-- **Final Gaussian renderer**: `DefaultSplatPreviewRenderer` draws a Unity point-cloud mesh for verification only. It does not perform depth-sorted alpha-blended Gaussian splatting.
+- **Final Gaussian renderer**: `DefaultSplatPreviewRenderer` draws a Unity point-cloud mesh for verification only. It does not perform depth-sorted alpha-blended Gaussian splatting. `SplatRendererBridge` keeps this preview as the fallback while exposing converted PLY paths, placement matrix and reveal progress to an installed external renderer.
+
+### Recommended Quest splat renderer: SplatXR
+
+| Option | Fit for this Quest 3 port | Key constraints |
+| --- | --- | --- |
+| [SplatXR](https://github.com/splatxr/splatxr) | Recommended: MIT Unity toolkit, Quest 3 fully supported in its project README, on-headset rendering and passthrough blending; its BaseRenderer consumes a CSV TextAsset after PLY-to-CSV conversion | Keep a visible scene around roughly 200k splats; install the package from its release/disk `package.json` rather than vendoring it here |
+| Gracia 3DGS/4DGS SDK | Alternative only if native `.sog` decoding is required and the project can accept its URP pipeline | Unity 6+, URP 17+, Render Graph; Android ARM64 renders Vulkan only; loads local `.mint`, `.ply` and `.sog` |
+| Aras UnityGaussianSplatting | Desktop/editor fallback candidate; not the primary Quest renderer | MIT, PLY/SPZ; supported desktop graphics APIs are D3D12/Vulkan/Metal/Linux Vulkan, while Android/Quest support remains untested in its package notes |
+
+Runtime asset path: legacy 32-byte `.splat` files are parsed in `GaussianSplatLoader`; `SplatPlyWriter` exports standard Gaussian PLY for interchange, and `SplatCsvWriter` exports the SplatXR BaseRenderer CSV format through `SplatRendererBridge`. `.sog` and `.spz` still need a Unity-compatible decoder or an offline conversion step before SplatXR can load them.
 - **Reference-image tracking**: `MetaImageTrackingAdapter` keeps the upstream confirmation delay and smoothing; a scene-side AR Foundation/OpenXR polling component must call `Observe(Pose, width, sceneId, sampleTime, now)` with each tracked image.
 - **Passthrough composition layers**: `MetaPassthroughAdapter` keeps the camera background transparent and toggles the AR camera manager; custom Meta composition-layer blending can be added through the same adapter seam.
 
