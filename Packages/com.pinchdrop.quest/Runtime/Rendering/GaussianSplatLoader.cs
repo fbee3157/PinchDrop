@@ -48,7 +48,7 @@ namespace PinchDrop.Rendering
             if (bytes == null || bytes.Length == 0)
                 return new List<SplatPoint>();
 
-            List<SplatPoint> points;
+    List<SplatPoint> points;
             switch (extension.ToLowerInvariant())
             {
                 case ".splat":
