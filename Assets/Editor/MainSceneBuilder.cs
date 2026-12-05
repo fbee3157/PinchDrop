@@ -117,7 +117,7 @@ namespace PinchDrop.Editor
             panelRect.anchorMin = new Vector2(1f, 0f);
             panelRect.anchorMax = new Vector2(1f, 0f);
             panelRect.pivot = new Vector2(1f, 0f);
-            panelRect.sizeDelta = new Vector2(340f, 272f);
+            panelRect.sizeDelta = new Vector2(340f, 208f);
             panelRect.anchoredPosition = new Vector2(-24f, 24f);
 
             Shader glassShader = Shader.Find("PinchDrop/GlassUI");
@@ -128,9 +128,9 @@ namespace PinchDrop.Editor
             }
 
             Dropdown dropdown = CreateControl<Dropdown>(panelGameObject.transform, "Scene Dropdown", new Vector2(0f, 36f), new Vector2(0f, -16f));
-            Slider heightSlider = CreateControl<Slider>(panelGameObject.transform, "Height Slider", new Vector2(0f, 32f), new Vector2(0f, -64f));
-            Slider depthSlider = CreateControl<Slider>(panelGameObject.transform, "Depth Slider", new Vector2(0f, 32f), new Vector2(0f, -112f));
-            Slider zoomSlider = CreateControl<Slider>(panelGameObject.transform, "Zoom Slider", new Vector2(0f, 32f), new Vector2(0f, -160f));
+            Button previousButton = CreateButton(panelGameObject.transform, "Previous Scene Button", new Vector2(150f, 32f), new Vector2(-82f, -64f), "‹ 上一张");
+            Button nextButton = CreateButton(panelGameObject.transform, "Next Scene Button", new Vector2(150f, 32f), new Vector2(82f, -64f), "下一张 ›");
+            Slider zoomSlider = CreateControl<Slider>(panelGameObject.transform, "Zoom Slider", new Vector2(0f, 32f), new Vector2(0f, -112f));
             zoomSlider.minValue = SplatRendererBridge.MinimumUserScale;
             zoomSlider.maxValue = SplatRendererBridge.MaximumUserScale;
             zoomSlider.value = 1f;
@@ -150,8 +150,8 @@ namespace PinchDrop.Editor
             languageLabel.alignment = TextAnchor.MiddleCenter;
 
             Wire(menu, "sceneDropdown", dropdown);
-            Wire(menu, "heightSlider", heightSlider);
-            Wire(menu, "depthSlider", depthSlider);
+            Wire(menu, "previousButton", previousButton);
+            Wire(menu, "nextButton", nextButton);
             Wire(menu, "zoomSlider", zoomSlider);
             Wire(menu, "languageLabel", languageLabel);
         }
@@ -167,6 +167,24 @@ namespace PinchDrop.Editor
             rect.sizeDelta = size;
             rect.anchoredPosition = position;
             return control.GetComponent<T>();
+        }
+
+        private static Button CreateButton(Transform parent, string name, Vector2 size, Vector2 position, string label)
+        {
+            Button button = CreateControl<Button>(parent, name, size, position);
+            var textObject = new GameObject("Button Text", typeof(RectTransform), typeof(Text));
+            textObject.transform.SetParent(button.transform);
+            RectTransform textRect = textObject.GetComponent<RectTransform>();
+            textRect.anchorMin = Vector2.zero;
+            textRect.anchorMax = Vector2.one;
+            textRect.offsetMin = Vector2.zero;
+            textRect.offsetMax = Vector2.zero;
+
+            Text text = textObject.GetComponent<Text>();
+            text.text = label;
+            text.color = Color.white;
+            text.alignment = TextAnchor.MiddleCenter;
+            return button;
         }
 
         private static void Wire(Object target, string propertyName, Object value)
