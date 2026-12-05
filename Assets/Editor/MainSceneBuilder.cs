@@ -63,6 +63,7 @@ namespace PinchDrop.Editor
             Wire(preview, "worldFilter", worldFilter);
             Wire(preview, "propFilter", propFilter);
             Wire(splatBinding, "bridge", bridge);
+            Wire(menu, "splatRenderer", bridge);
 
             Wire(glow, "reveal", reveal);
             Wire(glow, "glowFilter", glowFilter);
@@ -116,7 +117,7 @@ namespace PinchDrop.Editor
             panelRect.anchorMin = new Vector2(1f, 0f);
             panelRect.anchorMax = new Vector2(1f, 0f);
             panelRect.pivot = new Vector2(1f, 0f);
-            panelRect.sizeDelta = new Vector2(340f, 240f);
+            panelRect.sizeDelta = new Vector2(340f, 272f);
             panelRect.anchoredPosition = new Vector2(-24f, 24f);
 
             Shader glassShader = Shader.Find("PinchDrop/GlassUI");
@@ -129,6 +130,10 @@ namespace PinchDrop.Editor
             Dropdown dropdown = CreateControl<Dropdown>(panelGameObject.transform, "Scene Dropdown", new Vector2(0f, 36f), new Vector2(0f, -16f));
             Slider heightSlider = CreateControl<Slider>(panelGameObject.transform, "Height Slider", new Vector2(0f, 32f), new Vector2(0f, -64f));
             Slider depthSlider = CreateControl<Slider>(panelGameObject.transform, "Depth Slider", new Vector2(0f, 32f), new Vector2(0f, -112f));
+            Slider zoomSlider = CreateControl<Slider>(panelGameObject.transform, "Zoom Slider", new Vector2(0f, 32f), new Vector2(0f, -160f));
+            zoomSlider.minValue = SplatRendererBridge.MinimumUserScale;
+            zoomSlider.maxValue = SplatRendererBridge.MaximumUserScale;
+            zoomSlider.value = 1f;
 
             var labelGameObject = new GameObject("Language Label", typeof(RectTransform), typeof(Text));
             labelGameObject.transform.SetParent(panelGameObject.transform);
@@ -147,6 +152,7 @@ namespace PinchDrop.Editor
             Wire(menu, "sceneDropdown", dropdown);
             Wire(menu, "heightSlider", heightSlider);
             Wire(menu, "depthSlider", depthSlider);
+            Wire(menu, "zoomSlider", zoomSlider);
             Wire(menu, "languageLabel", languageLabel);
         }
 
