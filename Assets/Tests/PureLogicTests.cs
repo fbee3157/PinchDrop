@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 using PinchDrop.Choreography;
 using PinchDrop.Core;
@@ -53,6 +54,52 @@ namespace PinchDrop.Tests
 
             Assert.AreEqual("test", adapter.AnchorId);
             Assert.IsFalse(adapter.IsTracked);
+        }
+
+        [Test]
+        public void PlyWriter_RoundtripsPositionOpacityScaleAndRotation()
+        {
+            var source = new SplatPoint
+            {
+                Position = new Vector3(1f, 2f, 3f),
+                Color = new Color32(120, 180, 220, 255),
+                Opacity = 0.7f,
+                Scale = new Vector3(0.1f, 0.2f, 0.3f),
+                Rotation = Quaternion.identity
+            };
+
+            var bytes = SplatPlyWriter.Write(new List<SplatPoint> { source });
+            var parsed = GaussianSplatLoader.ParsePly(bytes);
+
+            Assert.AreEqual(1, parsed.Count);
+            Assert.AreEqual(new Vector3(1f, -2f, 3f), parsed[0].Position);
+            Assert.AreEqual(source.Color, parsed[0].Color);
+            Assert.AreEqual(0.7f, parsed[0].Opacity, 1e-4f);
+            Assert.AreEqual(source.Scale, parsed[0].Scale, 1e-4f);
+            Assert.AreEqual(source.Rotation, parsed[0].Rotation);
+        }
+
+        [Test]
+        public void CsvWriter_ProducesSplatxrCompatibleColumns()
+        {
+            var source = new SplatPoint
+            {
+                Position = new Vector3(1f, 2f, 3f),
+                Color = new Color32(120, 180, 220, 255),
+                Opacity = 0.7f,
+                Scale = new Vector3(0.1f, 0.2f, 0.3f),
+                Rotation = Quaternion.identity
+            };
+
+            string csv = System.Text.Encoding.UTF8.GetString(SplatCsvWriter.Write(new List<SplatPoint> { source }));
+            string[] lines = csv.Split(new[] { '\r', '\n' }, System.StringSplitOptions.RemoveEmptyEntries);
+
+            Assert.AreEqual(2, lines.Length);
+            Assert.AreEqual(13, lines[0].Split(',').Length);
+            string[] values = lines[1].Split(',');
+            Assert.AreEqual(13, values.Length);
+            foreach (string value in values)
+                Assert.IsTrue(float.IsFinite(float.Parse(value, System.Globalization.CultureInfo.InvariantCulture)));
         }
 
         [Test]

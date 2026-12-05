@@ -16,6 +16,7 @@ namespace PinchDrop.Core
         [SerializeField] private AppBootstrap bootstrap;
         [SerializeField] private PropModelManager props;
         [SerializeField] private RevealController reveal;
+        [SerializeField] private SplatRendererBridge splatRenderer;
         [SerializeField] private LeafLayout leafLayout = LeafLayout.Both;
 
         private PhotoColorSampler _sampler;
@@ -38,6 +39,8 @@ namespace PinchDrop.Core
             int version = ++_sceneVersion;
             LoadedPhoto = null;
             ActiveScene = null;
+            if (splatRenderer != null)
+                splatRenderer.Clear();
             if (_loadRoutine != null)
                 StopCoroutine(_loadRoutine);
 
@@ -84,6 +87,13 @@ namespace PinchDrop.Core
             {
                 props.SetPropPoints(ActiveScene.PropPoints);
                 props.IncludeProps = !string.IsNullOrEmpty(entry.prop) || entry.UsesLeafBed;
+            }
+
+            if (splatRenderer != null)
+            {
+                splatRenderer.LoadWorld(ActiveScene.WorldPoints);
+                splatRenderer.LoadProp(ActiveScene.PropPoints);
+                splatRenderer.Place(Matrix4x4.identity);
             }
 
             bootstrap.ImageAdapter.RegisterReference(LoadedPhoto,
