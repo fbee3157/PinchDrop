@@ -25,6 +25,7 @@ namespace PinchDrop.Choreography
 
         public IReadOnlyList<Glow> Glows => _glows;
         public Reveal? ActiveReveal => _choreography?.Reveal;
+        public PhotoSurface? ActiveSurface { get; private set; }
 
         private void Awake()
         {
@@ -46,7 +47,7 @@ namespace PinchDrop.Choreography
             bool manualImage = bootstrap.ImageAdapter is ManualForwardImageTrackingAdapter;
             PhonePose? phone = bootstrap.ImageAdapter.IsTracked
                 ? PhonePose.FromPose(bootstrap.ImageAdapter.TrackedPose, Camera.main != null ? Camera.main.transform.position : Vector3.zero,
-                    bootstrap.ImageAdapter.TrackedWidth, bootstrap.ImageAdapter.AnchorId, manualImage)
+                    bootstrap.ImageAdapter.TrackedWidth, bootstrap.ImageAdapter.AnchorId, manualImage, _sampler?.Aspect ?? 1f)
                 : null;
 
             if (splatRenderer != null)
@@ -58,6 +59,7 @@ namespace PinchDrop.Choreography
                 Camera.main != null ? Camera.main.transform.position : Vector3.zero,
                 _seedPoints, Time.timeAsDouble);
             _glows.AddRange(result);
+            ActiveSurface = _choreography.PhotoSurface(phone, Time.timeAsDouble);
             if (phone.HasValue && _glows.Count == 0)
                 AddCornerMarkers(phone.Value, _glows);
 
@@ -119,6 +121,7 @@ namespace PinchDrop.Choreography
         public void ResetExperience()
         {
             _choreography?.Reset();
+            ActiveSurface = null;
             _glows.Clear();
         }
     }
