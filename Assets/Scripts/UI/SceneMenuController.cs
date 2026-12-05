@@ -5,30 +5,24 @@ using UnityEngine.UI;
 
 namespace PinchDrop.UI
 {
-    /// <summary>Dropdown and placement sliders. Replaces upstream SwiftUI scene picker.</summary>
-    [RequireComponent(typeof(AppBootstrap))]
+    /// <summary>
+    /// In-headset scene menu: scene picker, reveal height/depth, language toggle.
+    /// Replaces upstream SwiftUI Controls panel. Bind buttons/sliders in the Unity scene.
+    /// </summary>
     public class SceneMenuController : MonoBehaviour
     {
+        [SerializeField] private AppBootstrap bootstrap;
+        [SerializeField] private SceneController sceneController;
         [SerializeField] private Dropdown sceneDropdown;
         [SerializeField] private Slider heightSlider;
         [SerializeField] private Slider depthSlider;
+        [SerializeField] private Text languageLabel;
 
-        private AppBootstrap _bootstrap;
         private AppLanguage _language = AppLanguage.Chinese;
-
-        private AppBootstrap bootstrap
-        {
-            get
-            {
-                if (_bootstrap == null)
-                    _bootstrap = GetComponent<AppBootstrap>();
-                return _bootstrap;
-            }
-        }
 
         private void Awake()
         {
-            _bootstrap = _bootstrap ?? GetComponent<AppBootstrap>();
+            bootstrap = bootstrap ?? GetComponent<AppBootstrap>();
             bootstrap.LibraryReady += InitializeMenu;
 
             if (heightSlider != null)
@@ -59,28 +53,24 @@ namespace PinchDrop.UI
         private void OnScenePicked(int index)
         {
             if (index < 0 || index >= bootstrap.Library.Scenes.Count) return;
-            var scene = bootstrap.Library.Scenes[index];
-            bootstrap.Library.Select(scene.id);
+            bootstrap.Library.Select(bootstrap.Library.Scenes[index]);
         }
 
-        private void OnHeightChanged(float value)
+        private void OnHeightChanged(float cm)
         {
-            if (bootstrap?.Library == null) return;
-            var active = bootstrap.Library.Active;
-            if (active != null) active.HeightCm = value;
+            if (sceneController?.ActiveScene != null) sceneController.ActiveScene.HeightCm = cm;
         }
 
-        private void OnDepthChanged(float value)
+        private void OnDepthChanged(float cm)
         {
-            if (bootstrap?.Library == null) return;
-            var active = bootstrap.Library.Active;
-            if (active != null) active.DepthCm = value;
+            if (sceneController?.ActiveScene != null) sceneController.ActiveScene.DepthCm = cm;
         }
 
-        public void SetLanguage(AppLanguage language)
+        public void ToggleLanguage()
         {
-            _language = language;
-            InitializeMenu();
+            _language = _language == AppLanguage.Chinese ? AppLanguage.English : AppLanguage.Chinese;
+            if (languageLabel != null)
+                languageLabel.text = _language.Text("语言", "Language");
         }
     }
 }

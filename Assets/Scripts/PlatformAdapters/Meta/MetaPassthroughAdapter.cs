@@ -5,8 +5,9 @@ using PinchDrop.XR;
 namespace PinchDrop.PlatformAdapters.Meta
 {
     /// <summary>
-    /// Meta OpenXR passthrough bridge. The AR Camera Manager reference is resolved reflectively so
-    /// this project does not take a compile-time AR Foundation package reference.
+    /// Quest passthrough bridge. Unity OpenXR: Meta exposes passthrough through the AR Foundation camera
+    /// subsystem; this adapter keeps the camera background transparent and toggles the AR camera manager
+    /// without taking a hard compile dependency on AR Foundation.
     /// </summary>
     public class MetaPassthroughAdapter : IPassthroughAdapter
     {
@@ -15,18 +16,25 @@ namespace PinchDrop.PlatformAdapters.Meta
 
         public bool Supported => true;
 
-        public void BindCamera(Camera camera)
+        public Camera CameraReference
         {
-            _camera = camera;
+            set => _camera = value;
         }
 
         public void SetEnabled(bool enabled)
         {
             _enabled = enabled;
-            Tick();
+            ApplyCameraState();
         }
 
         public void Tick()
+        {
+            if (_camera == null)
+                _camera = Camera.main;
+            ApplyCameraState();
+        }
+
+        private void ApplyCameraState()
         {
             if (_camera == null)
                 return;
@@ -52,8 +60,7 @@ namespace PinchDrop.PlatformAdapters.Meta
             if (manager == null)
                 return;
 
-            var enabledProperty = managerType.GetProperty("enabled");
-            enabledProperty?.SetValue(manager, _enabled);
+            managerType.GetProperty("enabled")?.SetValue(manager, _enabled);
         }
     }
 }
