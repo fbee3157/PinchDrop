@@ -19,9 +19,12 @@ namespace PinchDrop.UI
         [SerializeField] private Dropdown sceneDropdown;
         [SerializeField] private Button previousButton;
         [SerializeField] private Button nextButton;
+        [SerializeField] private Text previousLabel;
+        [SerializeField] private Text nextLabel;
         [SerializeField] private Slider heightSlider;
         [SerializeField] private Slider depthSlider;
         [SerializeField] private Slider zoomSlider;
+        [SerializeField] private Text zoomLabel;
         [SerializeField] private Text languageLabel;
         [SerializeField] private List<LocalizedText> localizedTexts = new List<LocalizedText>();
 
@@ -45,6 +48,7 @@ namespace PinchDrop.UI
                 depthSlider.onValueChanged.AddListener(OnDepthChanged);
             if (zoomSlider != null)
                 zoomSlider.onValueChanged.AddListener(OnZoomChanged);
+            RefreshLabels();
         }
 
         private void OnDestroy()
@@ -162,13 +166,24 @@ namespace PinchDrop.UI
         public void ToggleLanguage()
         {
             _language = _language == AppLanguage.Chinese ? AppLanguage.English : AppLanguage.Chinese;
-            if (languageLabel != null)
-                languageLabel.text = _language.Text("语言", "Language");
+            RefreshLabels();
             foreach (var label in localizedTexts)
             {
                 if (label != null)
                     label.SetLanguage(_language);
             }
+        }
+
+        private void RefreshLabels()
+        {
+            if (previousLabel != null)
+                previousLabel.text = _language.Text("‹ 上一张", "‹ Previous");
+            if (nextLabel != null)
+                nextLabel.text = _language.Text("下一张 ›", "Next ›");
+            if (zoomLabel != null)
+                zoomLabel.text = _language.Text("缩放", "Zoom");
+            if (languageLabel != null)
+                languageLabel.text = _language.Text("语言", "Language");
         }
     }
 }
