@@ -67,6 +67,14 @@ namespace PinchDrop.Rendering
             _sceneMatrix = sceneMatrix;
             if (previewRenderer != null)
                 previewRenderer.Place(sceneMatrix);
+
+            var externalGameObject = GetExternalGameObject();
+            if (externalGameObject != null && sceneMatrix != Matrix4x4.identity)
+            {
+                sceneMatrix.Decompose(out Vector3 position, out Quaternion rotation, out Vector3 scale);
+                externalGameObject.transform.SetLocalPositionAndRotation(position, rotation);
+                externalGameObject.transform.localScale = scale;
+            }
         }
 
         public void SetRevealProgress(float progress)
@@ -79,13 +87,15 @@ namespace PinchDrop.Rendering
         {
             if (previewRenderer != null)
                 previewRenderer.SetWorldVisible(visible);
-            if (externalRenderer != null)
-            {
-                var externalGameObject = externalRenderer is Component component ? component.gameObject
-                    : externalRenderer as GameObject;
-                if (externalGameObject != null)
-                    externalGameObject.SetActive(visible);
-            }
+            var externalGameObject = GetExternalGameObject();
+            if (externalGameObject != null)
+                externalGameObject.SetActive(visible);
+        }
+
+        private GameObject GetExternalGameObject()
+        {
+            if (externalRenderer == null) return null;
+            return externalRenderer is Component component ? component.gameObject : externalRenderer as GameObject;
         }
 
         public void Clear()
