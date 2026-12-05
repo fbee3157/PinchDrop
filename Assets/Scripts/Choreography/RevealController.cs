@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using PinchDrop.Core;
 using PinchDrop.PlatformAdapters.Manual;
+using PinchDrop.Rendering;
 using PinchDrop.XR;
 
 namespace PinchDrop.Choreography
@@ -14,6 +15,7 @@ namespace PinchDrop.Choreography
     public class RevealController : MonoBehaviour
     {
         [SerializeField] private AppBootstrap bootstrap;
+        [SerializeField] private SplatRendererBridge splatRenderer;
 
         private ChoreographyController _choreography;
         private PhotoColorSampler _sampler;
@@ -54,7 +56,11 @@ namespace PinchDrop.Choreography
             _glows.AddRange(result);
 
             if (_choreography.Reveal.HasValue)
+            {
                 bootstrap.SetState(RuntimeState.Revealed);
+                if (splatRenderer != null)
+                    splatRenderer.SetRevealProgress(_choreography.Reveal.Value.Progress(Time.timeAsDouble));
+            }
             else if (_choreography.IsTransferring)
                 bootstrap.SetState(RuntimeState.Transferring);
             else if (_choreography.HasReceived)

@@ -115,6 +115,24 @@ namespace PinchDrop.Tests
         }
 
         [Test]
+        public void GlowRenderer_AppendsOnlyFiniteGlowPoints()
+        {
+            var glows = new List<Glow>
+            {
+                new Glow { Center = new Vector4(1f, 2f, 3f, 0.5f), Color = Color32.white },
+                new Glow { Center = new Vector4(float.NaN, 0f, 0f, 1f), Color = Color32.white }
+            };
+
+            var vertices = new List<Vector3>();
+            var colors = new List<Color32>();
+            GlowPointRenderer.AppendGlows(glows, vertices, colors);
+
+            Assert.AreEqual(1, vertices.Count);
+            Assert.AreEqual(1, colors.Count);
+            Assert.AreEqual(127, colors[0].a);
+        }
+
+        [Test]
         public void Loader_ParsesAsciiGaussianPlyHeaderAndVertex()
         {
             string ply = string.Join("\n",
