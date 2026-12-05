@@ -37,9 +37,9 @@ namespace PinchDrop.Rendering
         public void Place(Matrix4x4 sceneMatrix)
         {
             _sceneMatrix = sceneMatrix;
-            transform.position = sceneMatrix.GetColumn(3);
-            transform.rotation = sceneMatrix.rotation;
-            transform.localScale = sceneMatrix.lossyScale;
+            sceneMatrix.Decompose(out Vector3 position, out Quaternion rotation, out Vector3 scale);
+            transform.SetLocalPositionAndRotation(position, rotation);
+            transform.localScale = scale;
         }
 
         public void SetRevealProgress(float progress)
