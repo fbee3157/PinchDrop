@@ -30,6 +30,8 @@ namespace PinchDrop.Choreography
         private void Awake()
         {
             bootstrap = bootstrap ?? GetComponent<AppBootstrap>();
+            sceneController = sceneController ?? GetComponent<SceneController>();
+            splatRenderer = splatRenderer ?? GetComponent<SplatRendererBridge>();
         }
 
         public void Prepare(Texture2D photo, IReadOnlyList<Vector3> seedPoints)
@@ -123,6 +125,8 @@ namespace PinchDrop.Choreography
             _choreography?.Reset();
             ActiveSurface = null;
             _glows.Clear();
+            _seedPoints.Clear();
+            _sampler = null;
         }
     }
 }

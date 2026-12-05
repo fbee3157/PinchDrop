@@ -1,16 +1,17 @@
 {
-  "name": "PinchDrop.Runtime",
-  "rootNamespace": "PinchDrop",
-  "references": [
-    "Unity.XR.Hands"
-  ],
-  "includePlatforms": [],
-  "excludePlatforms": [],
-  "allowUnsafeCode": false,
-  "overrideReferences": false,
-  "precompiledReferences": [],
-  "autoReferenced": true,
-  "defineConstraints": [],
-  "versionDefines": [],
-  "noEngineReferences": false
+    "name": "PinchDrop.Runtime",
+    "rootNamespace": "PinchDrop",
+    "references": [
+        "Unity.XR.Hands",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
 }

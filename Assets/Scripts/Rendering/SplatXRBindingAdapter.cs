@@ -20,6 +20,11 @@ namespace PinchDrop.Rendering
         private byte[] _worldCsvBytes;
         private byte[] _propCsvBytes;
 
+        private void Awake()
+        {
+            bridge = bridge ?? GetComponent<SplatRendererBridge>();
+        }
+
         private void Update()
         {
             if (bridge == null)

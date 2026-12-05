@@ -30,6 +30,8 @@ namespace PinchDrop.Core
         {
             bootstrap = bootstrap ?? GetComponent<AppBootstrap>();
             reveal = reveal ?? GetComponent<RevealController>();
+            props = props ?? GetComponent<PropModelManager>();
+            splatRenderer = splatRenderer ?? GetComponent<SplatRendererBridge>();
             bootstrap.LibraryReady += OnLibraryReady;
         }
 
