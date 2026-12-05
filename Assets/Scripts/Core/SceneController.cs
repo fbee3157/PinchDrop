@@ -126,5 +126,16 @@ namespace PinchDrop.Core
                 seeds.Add(point.Position);
             return seeds;
         }
+
+        public void ResetExperience()
+        {
+            if (_loadRoutine != null)
+                StopCoroutine(_loadRoutine);
+
+            ActiveScene = null;
+            LoadedPhoto = null;
+            splatRenderer?.Clear();
+            reveal?.ResetExperience();
+        }
     }
 }
