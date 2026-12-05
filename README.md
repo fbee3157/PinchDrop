@@ -67,7 +67,7 @@ Tools/
 | M1 XR abstraction | Vendor-neutral interfaces and stub/Meta/PICO probe wiring | `XR/IHandTrackingAdapter.cs`, `XR/IImageTrackingAdapter.cs`, `XR/IPassthroughAdapter.cs`, `XR/PlatformProbe.cs` |
 | M2 Choreography | Config thresholds, phone pose, photo sampler, pure controller, reveal curve and glow output | `Choreography/ChoreographyConfig.cs`, `Choreography/ChoreographyController.cs`, `Choreography/Reveal.cs`, `Choreography/PhotoColorSampler.cs` |
 | M3 Scene and splat loading | Splat point model, scene loader, prop manager, leaf bed, PLY/CSV writers, renderer bridge, optional SplatXR binding adapter, splat preview mesh, glow point renderer and diagnostic photo-surface quad | `Rendering/GaussianSplatLoader.cs`, `Rendering/SplatPlyWriter.cs`, `Rendering/SplatCsvWriter.cs`, `Rendering/SplatRendererBridge.cs`, `Rendering/SplatXRBindingAdapter.cs`, `Rendering/SplatScene.cs`, `Rendering/LeafBed.cs`, `Rendering/DefaultSplatPreviewRenderer.cs`, `Rendering/GlowPointRenderer.cs`, `Rendering/PhotoSurfaceRenderer.cs` |
-| M4 UI | Scene picker, placement height/depth controls, language label | `UI/SceneMenuController.cs`, `UI/LocalizedText.cs` |
+| M4 UI | Scene picker, placement height/depth controls, zoom slider, language label | `UI/SceneMenuController.cs`, `UI/LocalizedText.cs` |
 | M5 Platform hooks | Meta XR Hands joint polling, image pose observation bridge, passthrough camera toggle; Android VR manifest | `PlatformAdapters/Meta/*`, `XR/AdapterBindings.cs`, `Plugins/Android/AndroidManifest.xml` |
 | M6 Validation and packaging source | Offline validator, NUnit test assembly, asset fetch script, Quest APK Editor builder and device-test checklist in this README | `Tools/validate_project.py`, `Tools/fetch_assets.sh`, `Assets/Tests/*`, `Assets/Editor/QuestApkBuilder.cs` |
 
@@ -105,6 +105,17 @@ Unity generates `Assets/Scenes/Main.unity` when saved; it is not committed as a 
 
 This port does **not** run a real-time background refraction or camera blur pass on Quest 3; those passes add render-texture and blur-compositing cost. The shader approximates the liquid-glass appearance with translucency, edge light and sheen. If a later build needs true refraction, add a dedicated background render-texture blur pass behind the canvas and keep it disabled by default. Hand or controller ray interaction with the panel still uses the XR Interaction Toolkit input setup; this shader changes the panel appearance only.
 
+### 5.4 Scene selection, energy particles and free zoom
+
+The headset dropdown has two paths to the same scene:
+
+- **Direct selection:** choose a photo/scene in the menu; `SceneController` loads the world and prop splats and projects the scene immediately without requiring a pinch gesture.
+- **Gesture reveal:** look at the phone photo, pinch, collect light particles in the palm, then open the hand to expand the Gaussian scene.
+
+`GlowParticle.shader` renders additive radial halos with a bright core. `GlowPointRenderer` keeps a short line trail between each particle's previous and current frame position, and particle lift brightens the core toward white. The existing Bezier arc, ripple and palm-offset motion in `ChoreographyController` remain the particle movement source.
+
+The zoom slider maps a 0.25×–3× scale through `SplatRendererBridge.SetUserScale`. The scale multiplies the reveal placement matrix for both the preview renderer and any bound external SplatXR renderer. Two-handed hand-pinch zoom can be added later through the hand adapter seam; the current Quest-safe control is the menu slider.
+
 ## 6. Build the Quest APK
 
 1. Switch the active platform to **Android**.
@@ -125,12 +136,13 @@ Enable Quest developer mode and connect the headset over USB or WiFi ADB before 
 Run these on Quest 3 after installation:
 
 - Cold start loads all four scenes without a missing-manifest error.
+- Selecting a scene in the headset menu projects its Gaussian scene directly.
 - Headset scene name and phone photo match for the selected scene.
 - Hand tracking appears; thumb-index gap follows the pinch thresholds in `ChoreographyConfig`.
 - Phone/reference pose replacement or tracking fallback loads without crashing.
-- Photo particles move from the tracked photo to the palm.
+- Photo particles move from the tracked photo to the palm with visible additive halos and short trails.
 - Opening the hand starts the reveal placement and damping scale growth.
-- Height and distance sliders move the reveal scene.
+- Height, distance and zoom sliders move or scale the reveal scene.
 - Language switch updates Chinese/English labels.
 - Prop splats and autumn leaves are visible when the scene includes them.
 - Reset returns the experience to Idle; a new open-to-pinch gesture starts the next experience.
