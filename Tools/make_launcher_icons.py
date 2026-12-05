@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate Quest/Android launcher icons from the selected avatar source image.
 
-The source artwork is intentionally not committed as a large binary asset. Pass the
-local avatar image path when regenerating icons on the MacBook.
+The cleaned bundled source keeps the original line art after removing the
+halftone dot grid; pass another avatar path only for an explicit rebuild.
 """
 from __future__ import annotations
 
@@ -11,9 +11,10 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
 
-CROP_BOX = (255, 165, 1195, 1115)
+CROP_BOX = (215, 190, 1350, 1275)
 PAD_RATIO = 1.16
 AVATAR_SCALE = 0.72
+DEFAULT_SOURCE = Path(__file__).resolve().parent / "assets" / "avatar-cleaned.png"
 DENSITIES = {
     "mipmap-mdpi": 48,
     "mipmap-hdpi": 72,
@@ -93,7 +94,13 @@ def save_round_icon(icon: Image.Image, size: int, path: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path, help="Local avatar source image")
+    parser.add_argument(
+        "source",
+        type=Path,
+        nargs="?",
+        default=DEFAULT_SOURCE,
+        help="Local avatar source image; defaults to the cleaned bundled avatar",
+    )
     parser.add_argument(
         "--project-root",
         type=Path,
