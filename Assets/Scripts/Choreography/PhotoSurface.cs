@@ -10,22 +10,9 @@ namespace PinchDrop.Choreography
     /// </summary>
     public struct PhotoSurface
     {
-        public Vector3 Center;
-        public Vector3 HalfRight;
-        public Vector3 HalfUp;
+        public Vector4 Center;
+        public Vector4 HalfRight;
+        public Vector4 HalfUp;
         public Vector4 Peel;
-
-        public static PhotoSurface FromPhone(PhonePose phone, float aspect, Vector4 peel)
-        {
-            float halfWidth = phone.Width * 0.5f;
-            float halfHeight = halfWidth / Mathf.Max(0.001f, aspect);
-            return new PhotoSurface
-            {
-                Center = phone.Center,
-                HalfRight = phone.Right * halfWidth,
-                HalfUp = phone.Up * halfHeight,
-                Peel = peel
-            };
-        }
     }
 }
