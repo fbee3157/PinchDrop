@@ -1,9 +1,9 @@
 # Launcher icons
 
-The Quest/Android launcher icons are generated from `Tools/assets/avatar-cleaned.png`.
-That bundled source has had the original halftone dot grid removed; the generator
-restores the bonnet crown outline segment and handles badge framing, relief,
-resizing, and density output.
+The Quest/Android launcher icons are generated from `Tools/assets/avatar-grid.png`.
+This bundled source keeps the original halftone dot-grid composition; the generator
+fits the bust inside the rounded badge, applies relief and framing, and outputs all
+Android densities. Pass `avatar-cleaned.png` explicitly only to rebuild the cleaned variant.
 
 Regenerate them on the build machine with:
 

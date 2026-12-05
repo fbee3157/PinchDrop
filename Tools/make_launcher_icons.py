@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate Quest/Android launcher icons from the selected avatar source image.
 
-The cleaned bundled source keeps the original line art after removing the
-halftone dot grid; pass another avatar path only for an explicit rebuild.
+The bundled source keeps the original halftone dot-grid composition; pass
+another avatar path only for an explicit rebuild.
 """
 from __future__ import annotations
 
@@ -11,10 +11,10 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
 
-CROP_BOX = (215, 178, 1350, 1275)
-PAD_RATIO = 1.16
-AVATAR_SCALE = 0.72
-DEFAULT_SOURCE = Path(__file__).resolve().parent / "assets" / "avatar-cleaned.png"
+CROP_BOX = (186, 165, 1280, 1259)
+PAD_RATIO = 1.14
+AVATAR_SCALE = 0.88
+DEFAULT_SOURCE = Path(__file__).resolve().parent / "assets" / "avatar-grid.png"
 HOOD_ARC_BBOX = (500, 178, 770, 215)
 DENSITIES = {
     "mipmap-mdpi": 48,
@@ -41,8 +41,8 @@ def repair_hood_outline(source: Image.Image) -> Image.Image:
     return repaired
 
 
-def build_source_icon(source: Image.Image) -> Image.Image:
-    bust = repair_hood_outline(source).crop(CROP_BOX)
+def build_source_icon(source: Image.Image, repair: bool = False) -> Image.Image:
+    bust = repair_hood_outline(source).crop(CROP_BOX) if repair else source.crop(CROP_BOX)
     padded = Image.new(
         "RGB",
         (int(bust.width * PAD_RATIO), int(bust.height * PAD_RATIO)),
@@ -116,7 +116,7 @@ def main() -> int:
         type=Path,
         nargs="?",
         default=DEFAULT_SOURCE,
-        help="Local avatar source image; defaults to the cleaned bundled avatar",
+        help="Local avatar source image; defaults to the bundled grid avatar",
     )
     parser.add_argument(
         "--project-root",
@@ -127,7 +127,7 @@ def main() -> int:
     args = parser.parse_args()
 
     source = Image.open(args.source)
-    icon = build_source_icon(source)
+    icon = build_source_icon(source, repair=args.source.name == "avatar-cleaned.png")
     res = args.project_root / "Assets/Plugins/Android/res"
 
     for density, size in DENSITIES.items():
