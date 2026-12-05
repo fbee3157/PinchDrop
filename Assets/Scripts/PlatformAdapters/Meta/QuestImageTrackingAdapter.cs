@@ -24,6 +24,8 @@ namespace PinchDrop.PlatformAdapters.Meta
 
         public string AnchorId => _meta.IsTracked ? _meta.AnchorId : _manual.AnchorId;
 
+        public void BindCamera(Camera camera) => _manual.CameraReference = camera;
+
         public void RegisterReference(Texture2D photo, float physicalWidthMeters, string sceneId)
         {
             _meta.RegisterReference(photo, physicalWidthMeters, sceneId);

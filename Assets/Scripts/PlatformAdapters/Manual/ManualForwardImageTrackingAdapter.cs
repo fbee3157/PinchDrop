@@ -21,6 +21,7 @@ namespace PinchDrop.PlatformAdapters.Manual
         public Pose TrackedPose { get; private set; }
         public float TrackedWidth { get; private set; }
         public string AnchorId => _anchorId;
+        public Camera CameraReference { set => _camera = value; }
 
         public void RegisterReference(Texture2D photo, float physicalWidthMeters, string sceneId)
         {

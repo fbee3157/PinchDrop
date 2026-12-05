@@ -3,6 +3,8 @@ using System.Collections;
 using System.IO;
 using UnityEngine;
 using PinchDrop.Choreography;
+using PinchDrop.PlatformAdapters.Manual;
+using PinchDrop.PlatformAdapters.Meta;
 using PinchDrop.XR;
 
 namespace PinchDrop.Core
@@ -43,6 +45,10 @@ namespace PinchDrop.Core
 
             AdapterBindings.BindHandOrigin(HandAdapter, xrOrigin);
             AdapterBindings.BindPassthroughCamera(PassthroughAdapter, xrCamera);
+            if (ImageAdapter is ManualForwardImageTrackingAdapter manualImage)
+                manualImage.CameraReference = xrCamera;
+            else if (ImageAdapter is QuestImageTrackingAdapter questImage)
+                questImage.BindCamera(xrCamera);
             PassthroughAdapter?.SetEnabled(PassthroughAdapter.Supported);
             _reveal = GetComponent<RevealController>();
             _scene = GetComponent<SceneController>();
