@@ -90,8 +90,9 @@ Unity 保存时会生成 `Assets/Scenes/Main.unity`；该场景二进制不能�
 ## 5. 头显内最小操作流程
 
 1. 启动应用后，第一个可运行的 `.splat` / `.ply` 场景会自动出现，不需要先打开下拉框。
-2. 点击 `‹ 上一张` / `下一张 ›` 切换场景；拖动缩放滑杆在 `0.25×` 到 `3×` 之间缩放。
+2. 点击 `‹ 上一张` / `下一张 ›` 切换场景；拖动“缩放”滑杆在 `0.25×` 到 `3×` 之间缩放。界面默认中文，语言标签可在中英之间切换。
 3. 捏合手势是可选路径：看向手机照片，捏合把手部光粒收集到掌心，再张开手展开 Gaussian 场景。
+4. Meta 手部适配器会记录当前左右手；捏合进入和张开释放都经过连续稳定帧防抖，避免指尖抖动重复触发。系统手势抑制接口已预留，后续接入 Meta/OpenXR 扩展后可在系统菜单手势出现时暂停应用内手势输入。
 
 高度和深度放置滑杆属于可选高级控制，不是 Quest 基础体验的必需操作。
 
@@ -137,6 +138,7 @@ NUnit 检查需在 Unity 的 **Window → General → Test Runner → EditMode**
 - **照片平面覆盖层**：`PhotoSurfaceRenderer` 跟随追踪到的手机姿态，并接收纯编排输出的 peel 阶段、稳定状态和可见性。它目前是诊断 Quad；最终实现应使用 Unity 材质 / Shader，按 peel 进度显示所选照片纹理。
 - **参考图片追踪**：`TrackedImagePoller` 通过反射读取 AR Foundation `ARTrackedImageManager`，并把姿态、物理宽度和参考名称转发给 `MetaImageTrackingAdapter`；后者保留上游确认延迟和平滑。没有追踪 Provider 时，`ManualForwardImageTrackingAdapter` 在主相机前方保持手机姿态，使状态机可以运行。
 - **透传合成层**：`MetaPassthroughAdapter` 保持相机背景透明并切换 AR Camera Manager；后续可通过同一适配器接口添加自定义 Meta 合成层混合。
+- **Quest 手势系统接入边界**：`MetaHandTrackingAdapter` 已完成 XR Hands 关节读取、左右手识别、掌心姿态、捏合/张开稳定帧防抖和抑制开关；XR Hands 子系统本身不直接暴露 Meta 系统菜单手势事件，因此系统手势自动避让需要后续通过 OpenXR/Meta 扩展或平台回调接入。菜单按钮和缩放滑杆的射线点击仍由 XR Interaction Toolkit 的手部/控制器 Ray Interactor 在 Editor 场景中接线。
 
 不要在 `Core` 或 `Choreography` 命名空间中用厂商专属代码替换这些适配器接口。
 
