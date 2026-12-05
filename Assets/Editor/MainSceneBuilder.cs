@@ -130,7 +130,10 @@ namespace PinchDrop.Editor
             Dropdown dropdown = CreateControl<Dropdown>(panelGameObject.transform, "Scene Dropdown", new Vector2(0f, 36f), new Vector2(0f, -16f));
             Button previousButton = CreateButton(panelGameObject.transform, "Previous Scene Button", new Vector2(150f, 32f), new Vector2(-82f, -64f), "‹ 上一张");
             Button nextButton = CreateButton(panelGameObject.transform, "Next Scene Button", new Vector2(150f, 32f), new Vector2(82f, -64f), "下一张 ›");
+            Text previousLabel = previousButton.GetComponentInChildren<Text>();
+            Text nextLabel = nextButton.GetComponentInChildren<Text>();
             Slider zoomSlider = CreateControl<Slider>(panelGameObject.transform, "Zoom Slider", new Vector2(0f, 32f), new Vector2(0f, -112f));
+            Text zoomLabel = CreateLabel(panelGameObject.transform, "Zoom Label", new Vector2(120f, 22f), new Vector2(0f, -92f), "缩放");
             zoomSlider.minValue = SplatRendererBridge.MinimumUserScale;
             zoomSlider.maxValue = SplatRendererBridge.MaximumUserScale;
             zoomSlider.value = 1f;
@@ -152,7 +155,10 @@ namespace PinchDrop.Editor
             Wire(menu, "sceneDropdown", dropdown);
             Wire(menu, "previousButton", previousButton);
             Wire(menu, "nextButton", nextButton);
+            Wire(menu, "previousLabel", previousLabel);
+            Wire(menu, "nextLabel", nextLabel);
             Wire(menu, "zoomSlider", zoomSlider);
+            Wire(menu, "zoomLabel", zoomLabel);
             Wire(menu, "languageLabel", languageLabel);
         }
 
@@ -185,6 +191,24 @@ namespace PinchDrop.Editor
             text.color = Color.white;
             text.alignment = TextAnchor.MiddleCenter;
             return button;
+        }
+
+        private static Text CreateLabel(Transform parent, string name, Vector2 size, Vector2 position, string label)
+        {
+            var labelObject = new GameObject(name, typeof(RectTransform), typeof(Text));
+            labelObject.transform.SetParent(parent);
+            RectTransform rect = labelObject.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(1f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.sizeDelta = size;
+            rect.anchoredPosition = position;
+
+            Text text = labelObject.GetComponent<Text>();
+            text.text = label;
+            text.color = Color.white;
+            text.alignment = TextAnchor.MiddleCenter;
+            return text;
         }
 
         private static void Wire(Object target, string propertyName, Object value)
