@@ -37,28 +37,25 @@ The MacBook builds the Android APK; the Quest headset runs the installed app. Ru
 
 ```text
 Assets/
-  Plugins/Android/AndroidManifest.xml
-  Scripts/
-    Core/            App bootstrap, scene library, scene entry, runtime state, streaming asset loader
-    XR/              Hand, image and passthrough interfaces; platform probe and optional vendor bindings
-    PlatformAdapters/Stub/    No-op fallback adapters
-    PlatformAdapters/Meta/    Quest adapter implementations
-    PlatformAdapters/Manual/  Camera-forward phone-pose fallback adapter
-    PlatformAdapters/Pico/    PICO hand adapter skeleton
-    Choreography/    Pure pickup/reveal state machine, poses, reveal and glow
-    Rendering/       Splat point model, loader, PLY/CSV writers, renderer bridge, leaf bed, prop manager, preview renderer
-    UI/              Scene menu, placement sliders and localized labels
-  Editor/             Quest APK Editor build automation
+  Plugins/Android/
+    AndroidManifest.xml
+    res/mipmap-*/    Square and circular Quest/Android launcher icons
   StreamingAssets/
     SceneAssets/     Scenes.json, photos, leaf data, fetched Gaussian binaries
     Phone/           Static phone photo gallery
-  Tests/             NUnit editor tests run from Unity Test Runner
-Packages/manifest.json
+Packages/
+  manifest.json
+  com.pinchdrop.quest/
+    package.json      UPM package identity, version and XR dependencies
+    Runtime/          Core, XR, vendor adapters, choreography, rendering and UI
+    Editor/           Quest APK and main-scene build automation
+    Shaders/          Glass UI, glow particle and photo-surface shaders
+    Tests/            NUnit editor tests run from Unity Test Runner
 ProjectSettings/    Unity 6000.0 project and build scene reference
 Tools/
   add_scene.py       Pair a photo and Gaussian model for a new scene
   fetch_assets.sh    Download upstream large Gaussian binaries excluded from Git
-  validate_project.py  Offline JSON/path/C# balance/config validation
+  validate_project.py  Offline JSON/package/path/C# balance/config validation
 ```
 
 ## 4. Milestone map
@@ -69,9 +66,9 @@ Tools/
 | M1 XR abstraction | Vendor-neutral interfaces and stub/Meta/PICO probe wiring | `XR/IHandTrackingAdapter.cs`, `XR/IImageTrackingAdapter.cs`, `XR/IPassthroughAdapter.cs`, `XR/PlatformProbe.cs` |
 | M2 Choreography | Config thresholds, phone pose, photo sampler, pure controller, reveal curve and glow output | `Choreography/ChoreographyConfig.cs`, `Choreography/ChoreographyController.cs`, `Choreography/Reveal.cs`, `Choreography/PhotoColorSampler.cs` |
 | M3 Scene and splat loading | Splat point model, scene loader, prop manager, leaf bed, PLY/CSV writers, renderer bridge, optional SplatXR binding adapter, splat preview mesh, glow point renderer and diagnostic photo-surface quad | `Rendering/GaussianSplatLoader.cs`, `Rendering/SplatPlyWriter.cs`, `Rendering/SplatCsvWriter.cs`, `Rendering/SplatRendererBridge.cs`, `Rendering/SplatXRBindingAdapter.cs`, `Rendering/SplatScene.cs`, `Rendering/LeafBed.cs`, `Rendering/DefaultSplatPreviewRenderer.cs`, `Rendering/GlowPointRenderer.cs`, `Rendering/PhotoSurfaceRenderer.cs` |
-| M4 UI | Scene picker, previous/next buttons, zoom slider and optional placement controls | `UI/SceneMenuController.cs`, `UI/LocalizedText.cs` |
+| M4 UI | Scene picker, placement height/depth controls, language label | `UI/SceneMenuController.cs`, `UI/LocalizedText.cs` |
 | M5 Platform hooks | Meta XR Hands joint polling, image pose observation bridge, passthrough camera toggle; Android VR manifest | `PlatformAdapters/Meta/*`, `XR/AdapterBindings.cs`, `Plugins/Android/AndroidManifest.xml` |
-| M6 Validation and packaging source | Offline validator, NUnit test assembly, asset fetch script, Quest APK Editor builder and device-test checklist in this README | `Tools/validate_project.py`, `Tools/fetch_assets.sh`, `Assets/Tests/*`, `Assets/Editor/QuestApkBuilder.cs` |
+| M6 Validation and packaging source | Offline validator, NUnit test assembly, asset fetch script, Quest APK Editor builder and device-test checklist in this README | `Tools/validate_project.py`, `Tools/fetch_assets.sh`, `Packages/com.pinchdrop.quest/Tests/*`, `Packages/com.pinchdrop.quest/Editor/QuestApkBuilder.cs` |
 
 ## 5. MacBook setup
 
@@ -94,8 +91,8 @@ The Git repository excludes large `.splat` and `.sog` binaries; `fetch_assets.sh
 Unity generates `Assets/Scenes/Main.unity` when saved; it is not committed as a hand-written text file.
 
 1. Open the project in Unity 6000.0 and let package resolution finish.
-2. Run the Editor menu **PinchDrop → Create Main Scene**. `Assets/Editor/MainSceneBuilder.cs` creates the Main Camera, bootstrap GameObject, controller/renderer components, preview MeshFilters, photo-surface material and Build Settings scene entry, then wires the serialized references.
-3. Replace the `XR Origin placeholder` with the project's XR Origin/XR Rig prefab and add an XR Ray Interactor so hand or controller rays can press the buttons and slider.
+2. Run the Editor menu **PinchDrop → Create Main Scene**. `Packages/com.pinchdrop.quest/Editor/MainSceneBuilder.cs` creates the Main Camera, bootstrap GameObject, controller/renderer components, preview MeshFilters, photo-surface material and Build Settings scene entry, then wires the serialized references.
+3. Replace the `XR Origin placeholder` with the project's XR Origin/XR Rig prefab if you are using the XR Interaction Toolkit rig.
 4. Add an AR Foundation `ARTrackedImageManager` and reference-image library only when a tracked image provider is available. Without that provider, `QuestImageTrackingAdapter` keeps the Manual camera-forward fallback pose so the pinch and reveal sequence can still run.
 5. In **Project Settings → XR Plug-in Management → OpenXR**, enable the OpenXR loader and the Meta Quest feature group; enable Hand Tracking and Camera (Passthrough).
 6. Verify **Build Profiles → Scenes** lists `Assets/Scenes/Main.unity`.
@@ -103,15 +100,15 @@ Unity generates `Assets/Scenes/Main.unity` when saved; it is not committed as a 
 
 ### 5.3 Liquid-glass UI for Quest 3
 
-`Assets/Shaders/GlassUI.shader` implements a Quest-friendly translucent glass panel: a rounded-corner SDF mask, inner edge highlight, top sheen and adjustable tint. `MainSceneBuilder` creates the overlay canvas, glass panel, scene dropdown, previous/next buttons, zoom slider and language label, then wires them to `SceneMenuController`.
+`Packages/com.pinchdrop.quest/Shaders/GlassUI.shader` implements a Quest-friendly translucent glass panel: a rounded-corner SDF mask, inner edge highlight, top sheen and adjustable tint. `MainSceneBuilder` creates the overlay canvas, glass panel, scene dropdown, height/depth sliders and language label, then wires them to `SceneMenuController`.
 
 This port does **not** run a real-time background refraction or camera blur pass on Quest 3; those passes add render-texture and blur-compositing cost. The shader approximates the liquid-glass appearance with translucency, edge light and sheen. If a later build needs true refraction, add a dedicated background render-texture blur pass behind the canvas and keep it disabled by default. Hand or controller ray interaction with the panel still uses the XR Interaction Toolkit input setup; this shader changes the panel appearance only.
 
 ### 5.4 Scene selection, energy particles and free zoom
 
-The headset has two paths to the same scene:
+The headset dropdown has two paths to the same scene:
 
-- **Direct selection:** choose a photo/scene with the previous/next buttons or dropdown; `SceneController` loads the world and prop splats and projects the scene immediately without requiring a pinch gesture.
+- **Direct selection:** choose a photo/scene in the menu; `SceneController` loads the world and prop splats and projects the scene immediately without requiring a pinch gesture.
 - **Gesture reveal:** look at the phone photo, pinch, collect light particles in the palm, then open the hand to expand the Gaussian scene.
 
 `GlowParticle.shader` renders additive radial halos with a bright core. `GlowPointRenderer` keeps a short line trail between each particle's previous and current frame position, and particle lift brightens the core toward white. The existing Bezier arc, ripple and palm-offset motion in `ChoreographyController` remain the particle movement source.
@@ -146,7 +143,7 @@ Height and depth placement sliders are retained as optional advanced controls; t
 1. Switch the active platform to **Android**.
 2. Set target architecture to **ARM64**.
 3. Select Quest-compatible OpenXR/XR Plug-in settings.
-4. Either open **File → Build Profiles → Build**, or run the Editor menu **PinchDrop → Build Quest APK**. `Assets/Editor/QuestApkBuilder.cs` selects Android ARM64 and writes the APK to `Builds/Quest/PinchDropQuest.apk`.
+4. Either open **File → Build Profiles → Build**, or run the Editor menu **PinchDrop → Build Quest APK**. `Packages/com.pinchdrop.quest/Editor/QuestApkBuilder.cs` selects Android ARM64 and writes the APK to `Builds/Quest/PinchDropQuest.apk`.
 5. Install from Unity or with ADB:
 
 ```sh
@@ -187,7 +184,7 @@ The script validates:
 - Supported model/prop extensions; missing binaries are warnings because they are fetched separately.
 - C# file brace/parenthesis/bracket balance and `PinchDrop` namespace coverage.
 - Unity package manifest and runtime asmdef JSON.
-- Android XML manifest parse.
+- Android XML manifest parse and launcher icon resource presence.
 - `add_scene.py` Python syntax and compilation.
 
 Run NUnit checks in Unity through **Window → General → Test Runner → EditMode**.

@@ -35,28 +35,25 @@ MacBook 负责编译 Android APK；Quest 头显安装并运行应用。本项目
 
 ```text
 Assets/
-  Plugins/Android/AndroidManifest.xml
-  Scripts/
-    Core/            应用启动、场景库、场景条目、运行状态、流式资源加载
-    XR/              手部、图片、透传接口；平台探测和可选厂商绑定
-    PlatformAdapters/Stub/    空实现回退适配器
-    PlatformAdapters/Meta/    Quest 适配器实现
-    PlatformAdapters/Manual/  相机前方手机姿态回退适配器
-    PlatformAdapters/Pico/    PICO 手部适配器骨架
-    Choreography/    纯拾取 / 揭示状态机、姿态、揭示和发光
-    Rendering/       Splat 点模型、加载器、PLY/CSV 写出器、渲染桥接、落叶、道具管理、预览渲染器
-    UI/              场景菜单、缩放滑杆和本地化标签
-  Editor/             Quest APK 编辑器构建自动化
+  Plugins/Android/
+    AndroidManifest.xml
+    res/mipmap-*/    方形和圆形 Quest / Android 启动图标
   StreamingAssets/
     SceneAssets/      Scenes.json、照片、落叶数据、下载得到的 Gaussian 二进制
     Phone/            静态手机照片相册
-  Tests/             Unity Test Runner 运行的 NUnit 编辑器测试
-Packages/manifest.json
+Packages/
+  manifest.json
+  com.pinchdrop.quest/
+    package.json     UPM 包标识、版本和 XR 依赖
+    Runtime/          Core、XR、厂商适配器、编排、渲染和 UI
+    Editor/           Quest APK 和主场景构建自动化
+    Shaders/          玻璃 UI、发光粒子和照片平面 Shader
+    Tests/            Unity Test Runner 运行的 NUnit 编辑器测试
 ProjectSettings/    Unity 6000.0 工程和构建场景引用
 Tools/
   add_scene.py       为新场景配对照片和 Gaussian 模型
   fetch_assets.sh    下载未纳入 Git 的上游大型 Gaussian 二进制
-  validate_project.py 离线 JSON / 路径 / C# 括号平衡 / 配置校验
+  validate_project.py 离线 JSON / 包元数据 / 路径 / C# 括号平衡 / 配置校验
 ```
 
 ## 4. MacBook 准备步骤
@@ -125,7 +122,7 @@ python3 Tools/validate_project.py
 - 支持的模型 / 道具扩展名；缺失二进制属于下载前 warning。
 - C# 文件大括号、圆括号、方括号平衡和 `PinchDrop` 命名空间覆盖。
 - Unity 包清单和运行时 asmdef JSON。
-- Android XML Manifest 解析。
+- Android XML Manifest 解析和启动图标资源完整性。
 - `add_scene.py` 的 Python 语法和编译。
 
 NUnit 检查需在 Unity 的 **Window → General → Test Runner → EditMode** 中运行。
