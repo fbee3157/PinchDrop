@@ -7,8 +7,9 @@ using UnityEngine.UI;
 namespace PinchDrop.UI
 {
     /// <summary>
-    /// In-headset scene menu: scene picker, reveal height/depth, zoom and language toggle.
-    /// Replaces upstream SwiftUI Controls panel. Bind buttons/sliders in the Unity scene.
+    /// Minimal in-headset scene menu: auto-loads the first usable scene, previous/next scene
+    /// buttons, zoom slider and optional advanced placement sliders. Bind buttons/sliders in the
+    /// Unity scene through <c>MainSceneBuilder</c>.
     /// </summary>
     public class SceneMenuController : MonoBehaviour
     {
@@ -16,6 +17,8 @@ namespace PinchDrop.UI
         [SerializeField] private SceneController sceneController;
         [SerializeField] private SplatRendererBridge splatRenderer;
         [SerializeField] private Dropdown sceneDropdown;
+        [SerializeField] private Button previousButton;
+        [SerializeField] private Button nextButton;
         [SerializeField] private Slider heightSlider;
         [SerializeField] private Slider depthSlider;
         [SerializeField] private Slider zoomSlider;
@@ -23,6 +26,7 @@ namespace PinchDrop.UI
         [SerializeField] private List<LocalizedText> localizedTexts = new List<LocalizedText>();
 
         private AppLanguage _language = AppLanguage.Chinese;
+        private bool _suppressSelection;
 
         private void Awake()
         {
@@ -31,6 +35,10 @@ namespace PinchDrop.UI
             splatRenderer = splatRenderer ?? GetComponent<SplatRendererBridge>();
             bootstrap.LibraryReady += InitializeMenu;
 
+            if (previousButton != null)
+                previousButton.onClick.AddListener(SelectPreviousScene);
+            if (nextButton != null)
+                nextButton.onClick.AddListener(SelectNextScene);
             if (heightSlider != null)
                 heightSlider.onValueChanged.AddListener(OnHeightChanged);
             if (depthSlider != null)
@@ -43,6 +51,10 @@ namespace PinchDrop.UI
         {
             if (bootstrap != null)
                 bootstrap.LibraryReady -= InitializeMenu;
+            if (previousButton != null)
+                previousButton.onClick.RemoveListener(SelectPreviousScene);
+            if (nextButton != null)
+                nextButton.onClick.RemoveListener(SelectNextScene);
             if (heightSlider != null)
                 heightSlider.onValueChanged.RemoveListener(OnHeightChanged);
             if (depthSlider != null)
@@ -56,18 +68,79 @@ namespace PinchDrop.UI
             if (bootstrap?.Library == null || sceneDropdown == null)
                 return;
 
+            _suppressSelection = true;
             sceneDropdown.ClearOptions();
             var options = new List<Dropdown.OptionData>();
             foreach (var scene in bootstrap.Library.Scenes)
                 options.Add(new Dropdown.OptionData(scene.DisplayTitle(_language)));
             sceneDropdown.AddOptions(options);
+
+            int activeIndex = FindActiveIndex();
+            if (activeIndex >= 0)
+                sceneDropdown.value = activeIndex;
             sceneDropdown.onValueChanged.AddListener(OnScenePicked);
+            _suppressSelection = false;
+        }
+
+        private int FindActiveIndex()
+        {
+            SceneEntry active = sceneController?.SelectedEntry;
+            if (active == null) return sceneDropdown != null ? sceneDropdown.value : 0;
+
+            for (int index = 0; index < bootstrap.Library.Scenes.Count; index++)
+            {
+                if (bootstrap.Library.Scenes[index].id == active.id)
+                    return index;
+            }
+            return 0;
         }
 
         private void OnScenePicked(int index)
         {
+            if (_suppressSelection) return;
             if (index < 0 || index >= bootstrap.Library.Scenes.Count) return;
             bootstrap.Library.Select(bootstrap.Library.Scenes[index]);
+        }
+
+        private void SelectPreviousScene()
+        {
+            int count = bootstrap.Library.Scenes.Count;
+            if (count == 0) return;
+            int index = (CurrentIndex() - 1 + count) % count;
+            SelectIndex(index);
+        }
+
+        private void SelectNextScene()
+        {
+            int count = bootstrap.Library.Scenes.Count;
+            if (count == 0) return;
+            int index = (CurrentIndex() + 1) % count;
+            SelectIndex(index);
+        }
+
+        private int CurrentIndex()
+        {
+            SceneEntry active = sceneController?.SelectedEntry;
+            if (active != null)
+            {
+                for (int index = 0; index < bootstrap.Library.Scenes.Count; index++)
+                {
+                    if (bootstrap.Library.Scenes[index].id == active.id)
+                        return index;
+                }
+            }
+            return sceneDropdown != null ? sceneDropdown.value : 0;
+        }
+
+        private void SelectIndex(int index)
+        {
+            if (bootstrap.Library == null || index < 0 || index >= bootstrap.Library.Scenes.Count)
+                return;
+
+            if (sceneDropdown != null)
+                sceneDropdown.value = index;
+            else
+                bootstrap.Library.Select(bootstrap.Library.Scenes[index]);
         }
 
         private void OnHeightChanged(float cm)
