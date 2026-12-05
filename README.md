@@ -46,6 +46,7 @@ Assets/
     Choreography/    Pure pickup/reveal state machine, poses, reveal and glow
     Rendering/       Splat point model, loader, PLY/CSV writers, renderer bridge, leaf bed, prop manager, preview renderer
     UI/              Scene menu, placement sliders and localized labels
+  Editor/             Quest APK Editor build automation
   StreamingAssets/
     SceneAssets/     Scenes.json, photos, leaf data, fetched Gaussian binaries
     Phone/           Static phone photo gallery
@@ -68,7 +69,7 @@ Tools/
 | M3 Scene and splat loading | Splat point model, scene loader, prop manager, leaf bed, PLY/CSV writers, renderer bridge, optional SplatXR binding adapter, splat preview mesh, glow point renderer and diagnostic photo-surface quad | `Rendering/GaussianSplatLoader.cs`, `Rendering/SplatPlyWriter.cs`, `Rendering/SplatCsvWriter.cs`, `Rendering/SplatRendererBridge.cs`, `Rendering/SplatXRBindingAdapter.cs`, `Rendering/SplatScene.cs`, `Rendering/LeafBed.cs`, `Rendering/DefaultSplatPreviewRenderer.cs`, `Rendering/GlowPointRenderer.cs`, `Rendering/PhotoSurfaceRenderer.cs` |
 | M4 UI | Scene picker, placement height/depth controls, language label | `UI/SceneMenuController.cs`, `UI/LocalizedText.cs` |
 | M5 Platform hooks | Meta XR Hands joint polling, image pose observation bridge, passthrough camera toggle; Android VR manifest | `PlatformAdapters/Meta/*`, `XR/AdapterBindings.cs`, `Plugins/Android/AndroidManifest.xml` |
-| M6 Validation and packaging source | Offline validator, NUnit test assembly, asset fetch script, build and device-test checklist in this README | `Tools/validate_project.py`, `Tools/fetch_assets.sh`, `Assets/Tests/*` |
+| M6 Validation and packaging source | Offline validator, NUnit test assembly, asset fetch script, Quest APK Editor builder and device-test checklist in this README | `Tools/validate_project.py`, `Tools/fetch_assets.sh`, `Assets/Tests/*`, `Assets/Editor/QuestApkBuilder.cs` |
 
 ## 5. MacBook setup
 
@@ -114,7 +115,7 @@ Unity generates `Assets/Scenes/Main.unity` when saved; it is not committed as a 
 1. Switch the active platform to **Android**.
 2. Set target architecture to **ARM64**.
 3. Select Quest-compatible OpenXR/XR Plug-in settings.
-4. Open **File → Build Profiles → Build**.
+4. Either open **File → Build Profiles → Build**, or run the Editor menu **PinchDrop → Build Quest APK**. `Assets/Editor/QuestApkBuilder.cs` selects Android ARM64 and writes the APK to `Builds/Quest/PinchDropQuest.apk`.
 5. Install from Unity or with ADB:
 
 ```sh
