@@ -3,7 +3,15 @@ using UnityEngine;
 
 namespace PinchDrop.Rendering
 {
-    /// <summary>Diagnostic Unity point-cloud preview; not the final blended Gaussian renderer.</summary>
+    /// <summary>
+    /// Built-in point-cloud preview renderer. It draws the loaded splat positions as Unity Mesh
+    /// points so the scene can be verified without a third-party Gaussian splat package.
+    ///
+    /// This is a diagnostic fallback, not the final blended Gaussian renderer. For Quest-quality
+    /// Gaussian splatting, replace this component's mesh-building/draw path with a package that
+    /// supports OpenXR/Vulkan point sorting and alpha blending; the <see cref="ISplatRenderer"/>
+    /// interface keeps that swap isolated from choreography code.
+    /// </summary>
     public class DefaultSplatPreviewRenderer : MonoBehaviour, ISplatRenderer
     {
         [SerializeField] private MeshFilter worldFilter;
@@ -14,8 +22,17 @@ namespace PinchDrop.Rendering
         private List<SplatPoint> _prop = new List<SplatPoint>();
         private Matrix4x4 _sceneMatrix = Matrix4x4.identity;
 
-        public void LoadWorld(List<SplatPoint> worldPoints) { _world = worldPoints ?? new List<SplatPoint>(); Rebuild(worldFilter, _world); }
-        public void LoadProp(List<SplatPoint> propPoints) { _prop = propPoints ?? new List<SplatPoint>(); Rebuild(propFilter, _prop); }
+        public void LoadWorld(List<SplatPoint> worldPoints)
+        {
+            _world = worldPoints ?? new List<SplatPoint>();
+            Rebuild(worldFilter, _world);
+        }
+
+        public void LoadProp(List<SplatPoint> propPoints)
+        {
+            _prop = propPoints ?? new List<SplatPoint>();
+            Rebuild(propFilter, _prop);
+        }
 
         public void Place(Matrix4x4 sceneMatrix)
         {
@@ -27,12 +44,19 @@ namespace PinchDrop.Rendering
 
         public void SetRevealProgress(float progress)
         {
-            if (pointMaterial != null) pointMaterial.SetFloat("_RevealProgress", Mathf.Clamp01(progress));
+            if (pointMaterial != null)
+                pointMaterial.SetFloat("_RevealProgress", Mathf.Clamp01(progress));
+        }
+
+        public void SetWorldVisible(bool visible)
+        {
+            gameObject.SetActive(visible);
         }
 
         public void Clear()
         {
-            _world.Clear(); _prop.Clear();
+            _world.Clear();
+            _prop.Clear();
             if (worldFilter != null) worldFilter.mesh = null;
             if (propFilter != null) propFilter.mesh = null;
         }
@@ -41,9 +65,15 @@ namespace PinchDrop.Rendering
         {
             if (filter == null) return;
             var mesh = new Mesh { name = "PinchDrop splat preview" };
-            var vertices = new Vector3[points.Count]; var colors = new Color32[points.Count];
-            for (int i = 0; i < points.Count; i++) { vertices[i] = points[i].Position; colors[i] = points[i].Color; }
-            mesh.vertices = vertices; mesh.colors32 = colors;
+            var vertices = new Vector3[points.Count];
+            var colors = new Color32[points.Count];
+            for (int i = 0; i < points.Count; i++)
+            {
+                vertices[i] = points[i].Position;
+                colors[i] = points[i].Color;
+            }
+            mesh.vertices = vertices;
+            mesh.colors32 = colors;
             mesh.SetIndices(BuildIndices(points.Count), MeshTopology.Points, 0);
             filter.mesh = mesh;
         }

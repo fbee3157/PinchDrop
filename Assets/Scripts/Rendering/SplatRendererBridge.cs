@@ -75,6 +75,19 @@ namespace PinchDrop.Rendering
                 previewRenderer.SetRevealProgress(progress);
         }
 
+        public void SetWorldVisible(bool visible)
+        {
+            if (previewRenderer != null)
+                previewRenderer.SetWorldVisible(visible);
+            if (externalRenderer != null)
+            {
+                var externalGameObject = externalRenderer is Component component ? component.gameObject
+                    : externalRenderer as GameObject;
+                if (externalGameObject != null)
+                    externalGameObject.SetActive(visible);
+            }
+        }
+
         public void Clear()
         {
             _world.Clear();

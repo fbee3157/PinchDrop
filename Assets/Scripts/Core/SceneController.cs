@@ -107,6 +107,7 @@ namespace PinchDrop.Core
                 splatRenderer.LoadWorld(ActiveScene.WorldPoints);
                 splatRenderer.LoadProp(ActiveScene.PropPoints);
                 splatRenderer.Place(Matrix4x4.identity);
+                splatRenderer.SetWorldVisible(false);
             }
 
             bootstrap.ImageAdapter.RegisterReference(LoadedPhoto,
