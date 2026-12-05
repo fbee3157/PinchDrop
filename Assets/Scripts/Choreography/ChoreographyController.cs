@@ -52,6 +52,7 @@ namespace PinchDrop.Choreography
         private PhonePose? _source;
         private double _lastPhotoSeen = double.NegativeInfinity;
         private double? _receivedAt;
+        private bool _peelFromRight;
         public Reveal? Reveal { get; private set; }
 
         public bool IsTransferring => _start != null && _receivedAt == null && Reveal == null;
@@ -93,6 +94,7 @@ namespace PinchDrop.Choreography
             Reveal = null;
             _armed = false;
             _lastTracked = double.NegativeInfinity;
+            _lastPhotoSeen = double.NegativeInfinity;
             _palmOffset = Vector3.zero;
         }
 
@@ -150,6 +152,7 @@ namespace PinchDrop.Choreography
                         _lastPhotoSeen = now;
                         _source = phone;
                         bool peelFromRight = Vector3.Dot(sample.Center - phone.Value.Center, phone.Value.Right) >= 0f;
+                        _peelFromRight = peelFromRight;
                         _waiting.Clear();
                         _waiting.AddRange(peelFromRight ? _rightFirst : _leftFirst);
                         _nextDot = 0;
@@ -186,8 +189,9 @@ namespace PinchDrop.Choreography
             if (_nextDot == _waiting.Count && _flying.Count == 0 && _receivedAt == null)
                 _receivedAt = now;
 
+            float? currentGap = hand?.Gap;
             if (_receivedAt.HasValue && now - _receivedAt.Value >= ChoreographyConfig.ReceiptPause
-                && hand?.Gap is { } gap && gap >= ChoreographyConfig.PinchOut)
+                && currentGap.HasValue && currentGap.Value >= ChoreographyConfig.PinchOut)
             {
                 Reveal = Reveal.Create(_palm.Value.Center, headRotation, headPosition, samples, now);
                 return Glows(now, _palm.Value, now);
@@ -327,8 +331,31 @@ namespace PinchDrop.Choreography
         private Vector3 SourcePoint(PhonePose phone, Vector2 uv)
         {
             return phone.Center + phone.Right * ((uv.x - 0.5f) * phone.Width)
-                + phone.Up * ((0.5f - uv.y) * phone.Width / Mathf.Max(0.001f, _colors.Aspect))
+                + phone.Up * ((0.5f - uv.y) * phone.Width / Mathf.Max(0.001f, phone.Aspect))
                 + phone.Normal * ChoreographyConfig.SourceLift;
+        }
+
+        public PhotoSurface? PhotoSurface(PhonePose? phone, double now)
+        {
+            if (!phone.HasValue || !_start.HasValue) return null;
+
+            var pose = phone.Value;
+            float age = (float)(now - _start.Value);
+            float settle = Smooth(0.025f, ChoreographyConfig.PhotoLock, age);
+            float visibility = Reveal.HasValue
+                ? 1f - Smooth(0f, 0.48f, (float)(now - Reveal.Value.Time))
+                : 1f;
+            if (settle * visibility <= 0.001f) return null;
+
+            float phase = Mathf.Clamp01((age - ChoreographyConfig.PhotoLock) / ChoreographyConfig.PhotoPeel);
+            float halfHeight = pose.Width * 0.5f / Mathf.Max(0.001f, pose.Aspect);
+            return new PhotoSurface
+            {
+                Center = new Vector4(pose.Center.x, pose.Center.y, pose.Center.z, 1f),
+                HalfRight = new Vector4(pose.Right.x * pose.Width * 0.5f, pose.Right.y * pose.Width * 0.5f, pose.Right.z * pose.Width * 0.5f, 0f),
+                HalfUp = new Vector4(pose.Up.x * halfHeight, pose.Up.y * halfHeight, pose.Up.z * halfHeight, 0f),
+                Peel = new Vector4(phase, _peelFromRight ? 1f : 0f, settle, visibility)
+            };
         }
 
         private List<Scheduled> PeelOrder(List<PhotoDot> photo, bool fromRight)
