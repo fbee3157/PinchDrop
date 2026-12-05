@@ -57,9 +57,13 @@ namespace PinchDrop.Choreography
 
             if (_choreography.Reveal.HasValue)
             {
+                var reveal = _choreography.Reveal.Value;
                 bootstrap.SetState(RuntimeState.Revealed);
                 if (splatRenderer != null)
-                    splatRenderer.SetRevealProgress(_choreography.Reveal.Value.Progress(Time.timeAsDouble));
+                {
+                    splatRenderer.Place(reveal.Model(Time.timeAsDouble));
+                    splatRenderer.SetRevealProgress(reveal.Progress(Time.timeAsDouble));
+                }
             }
             else if (_choreography.IsTransferring)
                 bootstrap.SetState(RuntimeState.Transferring);

@@ -71,7 +71,20 @@ namespace PinchDrop.Rendering
                     break;
             }
 
-            return ApplyBudget(points, Mathf.Max(1, pointBudget));
+            return ApplyBudget(FilterView(points), Mathf.Max(1, pointBudget));
+        }
+
+        private static List<SplatPoint> FilterView(List<SplatPoint> points)
+        {
+            var kept = new List<SplatPoint>();
+            foreach (var point in points)
+            {
+                Vector3 p = point.Position;
+                if (float.IsFinite(p.x) && float.IsFinite(p.y) && float.IsFinite(p.z) && p.z > 0.32f)
+                    kept.Add(point);
+            }
+
+            return kept.Count == 0 ? points : kept;
         }
 
         /// <summary>Legacy SPLAT: xyz f32, rgba u8, scale xyz f32, quaternion xyzw f32 (32 bytes).</summary>
