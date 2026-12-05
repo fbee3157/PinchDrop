@@ -92,23 +92,12 @@ The Git repository excludes large `.splat` and `.sog` binaries; `fetch_assets.sh
 Unity generates `Assets/Scenes/Main.unity` when saved; it is not committed as a hand-written text file.
 
 1. Open the project in Unity 6000.0 and let package resolution finish.
-2. Create a new scene: **File → New Scene**.
-3. Save it as `Assets/Scenes/Main.unity`.
-4. Add an XR Origin (or XR Rig) with its Main Camera, then add one empty GameObject named `PinchDropBootstrap`.
-5. Attach these components:
-   - `AppBootstrap`
-   - `SceneController`
-   - `RevealController`
-   - `SceneMenuController`
-   - `PropModelManager`
-   - `SplatRendererBridge` with an optional `DefaultSplatPreviewRenderer`
-   - `GlowPointRenderer` connected to the `RevealController` for the peel/reveal particle preview
-   - `PhotoSurfaceRenderer` for the tracked photo plane's peel/settle/visibility diagnostic quad; create a material from `Assets/Shaders/PhotoSurface.shader` and assign it here
-   - Optional `SplatXRBindingAdapter` when the SplatXR package is installed; assign separate world and prop SplatXR renderer GameObjects
-   - Optional `TrackedImagePoller` to forward AR Foundation tracked reference images to the Meta image adapter; omit it when using the Manual preview fallback
-6. Wire serialized references in the Inspector: bootstrap, XR Origin transform, Main Camera, prop manager, reveal controller, menu, scene controller and renderer bridge.
-7. In **Project Settings → XR Plug-in Management → OpenXR**, enable the OpenXR loader and the Meta Quest feature group; enable Hand Tracking and Camera (Passthrough).
-8. Verify **Build Profiles → Scenes** lists `Assets/Scenes/Main.unity`.
+2. Run the Editor menu **PinchDrop → Create Main Scene**. `Assets/Editor/MainSceneBuilder.cs` creates the Main Camera, bootstrap GameObject, controller/renderer components, preview MeshFilters, photo-surface material and Build Settings scene entry, then wires the serialized references.
+3. Replace the `XR Origin placeholder` with the project's XR Origin/XR Rig prefab if you are using the XR Interaction Toolkit rig.
+4. Add an AR Foundation `ARTrackedImageManager` and reference-image library only when a tracked image provider is available. Without that provider, `QuestImageTrackingAdapter` keeps the Manual camera-forward fallback pose so the pinch and reveal sequence can still run.
+5. In **Project Settings → XR Plug-in Management → OpenXR**, enable the OpenXR loader and the Meta Quest feature group; enable Hand Tracking and Camera (Passthrough).
+6. Verify **Build Profiles → Scenes** lists `Assets/Scenes/Main.unity`.
+7. Optional: install SplatXR from its on-disk package, add separate world and prop SplatXR renderer GameObjects, and connect them to `SplatXRBindingAdapter`.
 
 ## 6. Build the Quest APK
 

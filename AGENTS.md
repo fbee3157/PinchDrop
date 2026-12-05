@@ -34,4 +34,4 @@ APK build and Quest 3 device tests must run on the MacBook with Unity Android su
 
 ## Scene wiring reminder
 
-The committed source does not contain a serialized Unity scene binary. On first open, create `Assets/Scenes/Main.unity`, add an XR Origin and Main Camera, attach `AppBootstrap`, `SceneController`, `RevealController`, `SceneMenuController` and `PropModelManager` to one bootstrap GameObject, then wire Inspector references as described in `README.md`.
+The committed source does not contain a serialized Unity scene binary. On first open, run **PinchDrop → Create Main Scene**; `MainSceneBuilder` creates the camera, bootstrap components, preview filters, photo material and serialized reference wiring. Replace the placeholder origin with the XR Origin prefab when needed. Add an AR Foundation tracked-image manager and reference library only when a tracked provider is available; otherwise the Manual camera-forward fallback keeps the state machine running.
