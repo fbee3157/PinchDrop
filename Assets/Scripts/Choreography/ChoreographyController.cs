@@ -4,7 +4,11 @@ using UnityEngine;
 
 namespace PinchDrop.Choreography
 {
-    /// <summary>Pure logic: hand sample, phone pose, head pose and seed points produce glow records.</summary>
+    /// <summary>
+    /// Pickup/reveal state machine ported from upstream Choreography.swift.
+    /// Pure logic: inputs are hand sample, phone pose, head pose and seed points; output is glow list.
+    /// Visual rendering reads <see cref="Glow"/> from a renderer/particle system.
+    /// </summary>
     public class ChoreographyController
     {
         private struct PhotoDot
@@ -17,8 +21,20 @@ namespace PinchDrop.Choreography
             public bool StaysInHand;
         }
 
-        private struct Scheduled { public PhotoDot Dot; public double Delay; }
-        private struct Flying { public PhotoDot Dot; public PhonePose Phone; public double Born; public double Lifespan; public double Arrival => Born + Lifespan; }
+        private struct Scheduled
+        {
+            public PhotoDot Dot;
+            public double Delay;
+        }
+
+        private struct Flying
+        {
+            public PhotoDot Dot;
+            public PhonePose Phone;
+            public double Born;
+            public double Lifespan;
+            public double Arrival => Born + Lifespan;
+        }
 
         private readonly PhotoColorSampler _colors;
         private readonly List<Scheduled> _leftFirst = new List<Scheduled>();
@@ -44,7 +60,9 @@ namespace PinchDrop.Choreography
         public ChoreographyController(PhotoColorSampler colors)
         {
             _colors = colors ?? throw new ArgumentNullException(nameof(colors));
-            int columns = Mathf.Max(1, Mathf.RoundToInt(ChoreographyConfig.MaxParticles / (float)ChoreographyConfig.PhotoRows * _colors.Aspect));
+            int particleColumns = Mathf.Max(1, Mathf.FloorToInt(ChoreographyConfig.MaxParticles / (float)ChoreographyConfig.PhotoRows));
+            int aspectColumns = Mathf.Max(1, Mathf.RoundToInt(ChoreographyConfig.PhotoRows * _colors.Aspect));
+            int columns = Mathf.Min(particleColumns, aspectColumns);
             var dots = new List<PhotoDot>();
             for (int i = 0; i < columns * ChoreographyConfig.PhotoRows; i++)
             {
@@ -55,18 +73,41 @@ namespace PinchDrop.Choreography
                 float grain = Noise(i, 6);
                 float brightness = (0.25f + 0.63f * Mathf.Sqrt(Luma(color))) * (0.63f + 0.37f * grain);
                 Vector3 landing = GrainDirection(i) * (0.002f + 0.021f * Mathf.Sqrt(Noise(i, 10)));
-                dots.Add(new PhotoDot { Uv = uv, Color = color, Grain = grain, Brightness = brightness, Landing = landing, StaysInHand = Noise(i, 15) < 1f / ChoreographyConfig.CollectEvery });
+                dots.Add(new PhotoDot
+                {
+                    Uv = uv,
+                    Color = color,
+                    Grain = grain,
+                    Brightness = brightness,
+                    Landing = landing,
+                    StaysInHand = Noise(i, 15) < 1f / ChoreographyConfig.CollectEvery
+                });
             }
             _leftFirst.AddRange(PeelOrder(dots, false));
             _rightFirst.AddRange(PeelOrder(dots, true));
         }
 
-        public void Reset() { Cancel(); Reveal = null; _armed = false; _lastTracked = double.NegativeInfinity; _palmOffset = Vector3.zero; }
-
-        public List<Glow> Step(PinchSample? hand, PhonePose? phone, Quaternion headRotation, Vector3 headPosition, IReadOnlyList<Vector3> samples, double now)
+        public void Reset()
         {
-            if (Reveal.HasValue && _palm.HasValue) return Glows(now, _palm.Value, Reveal.Value.Time);
-            if (_start != null && now - _lastTracked > ChoreographyConfig.HandGrace) { Cancel(); _armed = false; }
+            Cancel();
+            Reveal = null;
+            _armed = false;
+            _lastTracked = double.NegativeInfinity;
+            _palmOffset = Vector3.zero;
+        }
+
+        public List<Glow> Step(PinchSample? hand, PhonePose? phone, Quaternion headRotation,
+                              Vector3 headPosition, IReadOnlyList<Vector3> samples, double now)
+        {
+            if (Reveal.HasValue && _palm.HasValue)
+                return Glows(now, _palm.Value, Reveal.Value.Time);
+
+            if (_start != null && now - _lastTracked > ChoreographyConfig.HandGrace)
+            {
+                Cancel();
+                _armed = false;
+            }
+
             CollectArrivals(now);
 
             if (hand.HasValue)
@@ -80,7 +121,11 @@ namespace PinchDrop.Choreography
                 }
                 else
                 {
-                    _palm = new PalmPose { Center = sample.Center + _palmOffset, Normal = _palm?.Normal ?? Vector3.up };
+                    _palm = new PalmPose
+                    {
+                        Center = sample.Center + _palmOffset,
+                        Normal = _palm?.Normal ?? Vector3.up
+                    };
                 }
 
                 if (sample.Gap.HasValue)
@@ -88,34 +133,61 @@ namespace PinchDrop.Choreography
                     float gap = sample.Gap.Value;
                     if (_start.HasValue)
                     {
-                        if (gap >= ChoreographyConfig.PinchOut && now - _start.Value < ChoreographyConfig.MinimumHold) { Cancel(); _armed = true; }
+                        if (gap >= ChoreographyConfig.PinchOut && now - _start.Value < ChoreographyConfig.MinimumHold)
+                        {
+                            Cancel();
+                            _armed = true;
+                        }
                     }
-                    else if (gap >= ChoreographyConfig.PinchOut) { _armed = true; }
+                    else if (gap >= ChoreographyConfig.PinchOut)
+                    {
+                        _armed = true;
+                    }
                     else if (gap <= ChoreographyConfig.PinchIn && _armed && phone.HasValue)
                     {
-                        _armed = false; _start = now; _lastPhotoSeen = now; _source = phone;
+                        _armed = false;
+                        _start = now;
+                        _lastPhotoSeen = now;
+                        _source = phone;
                         bool peelFromRight = Vector3.Dot(sample.Center - phone.Value.Center, phone.Value.Right) >= 0f;
-                        _waiting.Clear(); _waiting.AddRange(peelFromRight ? _rightFirst : _leftFirst); _nextDot = 0;
+                        _waiting.Clear();
+                        _waiting.AddRange(peelFromRight ? _rightFirst : _leftFirst);
+                        _nextDot = 0;
                     }
                 }
             }
 
             if (!_start.HasValue || !_palm.HasValue) return new List<Glow>();
+
             double age = now - _start.Value;
             if (_nextDot < _waiting.Count)
             {
                 if (phone.HasValue)
                 {
                     var current = phone.Value;
-                    if (_source.HasValue && (_source.Value.AnchorId != current.AnchorId || Vector3.Distance(_source.Value.Center, current.Center) > 0.08f || Vector3.Dot(_source.Value.Right, current.Right) < 0.77f || Vector3.Dot(_source.Value.Up, current.Up) < 0.77f))
-                    { Reset(); return new List<Glow>(); }
-                    _source = current; _lastPhotoSeen = now;
+                    if (_source.HasValue && (_source.Value.AnchorId != current.AnchorId
+                        || Vector3.Distance(_source.Value.Center, current.Center) > 0.08f
+                        || Vector3.Dot(_source.Value.Right, current.Right) < 0.77f
+                        || Vector3.Dot(_source.Value.Up, current.Up) < 0.77f))
+                    {
+                        Reset();
+                        return new List<Glow>();
+                    }
+                    _source = current;
+                    _lastPhotoSeen = now;
                 }
-                else if (now - _lastPhotoSeen > ChoreographyConfig.ImageGrace) { Reset(); return new List<Glow>(); }
+                else if (now - _lastPhotoSeen > ChoreographyConfig.ImageGrace)
+                {
+                    Reset();
+                    return new List<Glow>();
+                }
             }
 
-            if (_nextDot == _waiting.Count && _flying.Count == 0 && _receivedAt == null) _receivedAt = now;
-            if (_receivedAt.HasValue && now - _receivedAt.Value >= ChoreographyConfig.ReceiptPause && hand?.Gap is { } gap && gap >= ChoreographyConfig.PinchOut)
+            if (_nextDot == _waiting.Count && _flying.Count == 0 && _receivedAt == null)
+                _receivedAt = now;
+
+            if (_receivedAt.HasValue && now - _receivedAt.Value >= ChoreographyConfig.ReceiptPause
+                && hand?.Gap is { } gap && gap >= ChoreographyConfig.PinchOut)
             {
                 Reveal = Reveal.Create(_palm.Value.Center, headRotation, headPosition, samples, now);
                 return Glows(now, _palm.Value, now);
@@ -126,8 +198,15 @@ namespace PinchDrop.Choreography
                 while (_nextDot < _waiting.Count && age >= _waiting[_nextDot].Delay)
                 {
                     var cell = _waiting[_nextDot];
-                    float transit = ChoreographyConfig.PhotoTransit + 0.155f * cell.Dot.Grain + 0.045f * cell.Dot.Uv.y;
-                    _flying.Add(new Flying { Dot = cell.Dot, Phone = _source.Value, Born = _start.Value + cell.Delay, Lifespan = transit });
+                    float transit = ChoreographyConfig.PhotoTransit
+                        + 0.155f * cell.Dot.Grain + 0.045f * cell.Dot.Uv.y;
+                    _flying.Add(new Flying
+                    {
+                        Dot = cell.Dot,
+                        Phone = _source.Value,
+                        Born = _start.Value + cell.Delay,
+                        Lifespan = transit
+                    });
                     _nextDot++;
                 }
             }
@@ -143,7 +222,14 @@ namespace PinchDrop.Choreography
                         var cell = _waiting[i];
                         float pickup = 1f - Smooth(0f, 0.19f, (float)(cell.Delay - age));
                         Vector3 point = SourcePoint(_source.Value, cell.Dot.Uv);
-                        result.Add(new Glow { Center = new Vector4(point.x, point.y, point.z, opacity), Radius = PhotoDotRadius(_source.Value), Color = cell.Dot.Color, Softness = 0.36f, Lift = pickup * cell.Dot.Brightness });
+                        result.Add(new Glow
+                        {
+                            Center = new Vector4(point.x, point.y, point.z, opacity),
+                            Radius = PhotoDotRadius(_source.Value),
+                            Color = cell.Dot.Color,
+                            Softness = 0.36f,
+                            Lift = pickup * cell.Dot.Brightness
+                        });
                     }
                 }
             }
@@ -152,18 +238,27 @@ namespace PinchDrop.Choreography
 
         private List<Glow> Glows(double now, PalmPose palm, double? openedAt = null)
         {
-            if (openedAt.HasValue && now - openedAt.Value >= ChoreographyConfig.SeedScatterSeconds) return new List<Glow>();
+            if (openedAt.HasValue && now - openedAt.Value >= ChoreographyConfig.SeedScatterSeconds)
+                return new List<Glow>();
+
             var result = new List<Glow>(_flying.Count + _caught.Count);
             double age = now - (_start ?? now);
-            float photoPhase = Mathf.Clamp01((float)(age - ChoreographyConfig.PhotoLock - ChoreographyConfig.PhotoPeel * 0.5f) / (ChoreographyConfig.PhotoTransit + 0.10f));
-            foreach (var fly in _flying) result.Add(StreamGlow(fly, palm, now, photoPhase));
-            float contact = _receivedAt.HasValue ? Smooth(0f, ChoreographyConfig.ReceiptPause, (float)(now - _receivedAt.Value)) : 0f;
+            float photoPhase = Mathf.Clamp01((float)(age - ChoreographyConfig.PhotoLock - ChoreographyConfig.PhotoPeel * 0.5f)
+                                             / (ChoreographyConfig.PhotoTransit + 0.10f));
+
+            foreach (var fly in _flying)
+                result.Add(StreamGlow(fly, palm, now, photoPhase));
+
+            float contact = _receivedAt.HasValue
+                ? Smooth(0f, ChoreographyConfig.ReceiptPause, (float)(now - _receivedAt.Value))
+                : 0f;
 
             foreach (var caught in _caught)
             {
                 double releaseAge = openedAt.HasValue ? now - Math.Max(openedAt.Value, caught.Arrival) : 0;
                 float progress = Mathf.Clamp01((float)(releaseAge / ChoreographyConfig.SeedScatterSeconds));
                 if (progress >= 1f) continue;
+
                 float held = Mathf.Max(0f, Mathf.Min((float)now, openedAt ?? (double)now) - caught.Arrival);
                 float settle = 0.56f + 0.44f * Mathf.Exp(-7f * held);
                 Vector3 offset = PalmOffset(caught.Dot.Landing, palm.Normal) * settle * (1f - 0.28f * contact);
@@ -172,7 +267,14 @@ namespace PinchDrop.Choreography
                 Vector3 release = direction * spread * (0.029f + 0.065f * caught.Dot.Grain);
                 float fade = (1f - progress) * (1f - progress);
                 float brightness = caught.Dot.Brightness * (0.51f + 0.14f * (1f - Mathf.Exp(-4f * held))) * fade;
-                result.Add(new Glow { Center = new Vector4((palm.Center + offset + release).x, (palm.Center + offset + release).y, (palm.Center + offset + release).z, brightness), Radius = PickupRadius(caught.Dot) * (1f + spread * 0.43f), Color = caught.Dot.Color, Softness = 0.44f, Lift = 0.29f + spread * 0.22f });
+                result.Add(new Glow
+                {
+                    Center = new Vector4((palm.Center + offset + release).x, (palm.Center + offset + release).y, (palm.Center + offset + release).z, brightness),
+                    Radius = PickupRadius(caught.Dot) * (1f + spread * 0.43f),
+                    Color = caught.Dot.Color,
+                    Softness = 0.44f,
+                    Lift = 0.29f + spread * 0.22f
+                });
             }
             return result;
         }
@@ -186,19 +288,24 @@ namespace PinchDrop.Choreography
             float phase = p + (photoPhase - p) * sync;
             float t = phase * phase * (3f - 2f * phase);
             float v = 1f - t;
+
             Vector3 origin = fly.Phone.Center + fly.Phone.Normal * ChoreographyConfig.SourceLift;
             Vector3 landing = palm.Center + PalmOffset(dot.Landing, palm.Normal);
             Vector3 toward = palm.Center - origin;
             Vector3 second = origin + toward * 0.19f + fly.Phone.Normal * 0.008f;
             Vector3 third = landing - toward * 0.21f + palm.Normal * 0.032f;
             Vector3 center = origin * (v * v * v) + second * (3f * v * v * t) + third * (3f * v * t * t) + landing * (t * t * t);
+
             float carry = 1f - Smooth(0.46f, 0.95f, t);
             float free = Smooth(0.12f, 0.54f, t);
             float scale = carry * (1f + 0.55f * free);
             float fold = Mathf.Sin(Mathf.PI * (1.2f * dot.Uv.x - 1.1f * dot.Uv.y - t));
             Vector3 local = SourcePoint(fly.Phone, dot.Uv) - origin;
             float ripple = Mathf.Sin(5.4f * dot.Uv.y - 4.6f * t + 1.5f * dot.Uv.x);
-            Vector3 point = center + local * scale + fly.Phone.Right * (0.005f * ripple * free * carry) + fly.Phone.Normal * ((0.009f * fold + 0.005f * (dot.Grain - 0.5f)) * free * carry);
+            Vector3 point = center + local * scale
+                + fly.Phone.Right * (0.005f * ripple * free * carry)
+                + fly.Phone.Normal * ((0.009f * fold + 0.005f * (dot.Grain - 0.5f)) * free * carry);
+
             float photoTone = 1f - Smooth(0.68f, 0.97f, t);
             float landFade = 1f - Smooth(0.80f, 1f, p);
             float handFade = dot.StaysInHand ? 0.70f + 0.30f * landFade : landFade;
@@ -206,10 +313,23 @@ namespace PinchDrop.Choreography
             float cellRadius = PhotoDotRadius(fly.Phone);
             float radius = cellRadius * (1f + 0.44f * free) * photoTone + PickupRadius(dot) * (1f - photoTone);
             float screenLight = dot.Brightness * (1f - Smooth(0f, 0.15f, p));
-            return new Glow { Center = new Vector4(point.x, point.y, point.z, opacity), Radius = radius, Color = dot.Color, Softness = 0.38f, Lift = screenLight + 0.20f * (1f - photoTone) };
+
+            return new Glow
+            {
+                Center = new Vector4(point.x, point.y, point.z, opacity),
+                Radius = radius,
+                Color = dot.Color,
+                Softness = 0.38f,
+                Lift = screenLight + 0.20f * (1f - photoTone)
+            };
         }
 
-        private Vector3 SourcePoint(PhonePose phone, Vector2 uv) => phone.Center + phone.Right * ((uv.x - 0.5f) * phone.Width) + phone.Up * ((0.5f - uv.y) * phone.Width / Mathf.Max(0.001f, _colors.Aspect)) + phone.Normal * ChoreographyConfig.SourceLift;
+        private Vector3 SourcePoint(PhonePose phone, Vector2 uv)
+        {
+            return phone.Center + phone.Right * ((uv.x - 0.5f) * phone.Width)
+                + phone.Up * ((0.5f - uv.y) * phone.Width / Mathf.Max(0.001f, _colors.Aspect))
+                + phone.Normal * ChoreographyConfig.SourceLift;
+        }
 
         private List<Scheduled> PeelOrder(List<PhotoDot> photo, bool fromRight)
         {
@@ -226,20 +346,58 @@ namespace PinchDrop.Choreography
 
         private void CollectArrivals(double now)
         {
-            foreach (var fly in _flying) if (fly.Arrival <= now && fly.Dot.StaysInHand && _caught.Count < ChoreographyConfig.SeedParticles) _caught.Add(fly);
+            foreach (var fly in _flying)
+            {
+                if (fly.Arrival <= now && fly.Dot.StaysInHand && _caught.Count < ChoreographyConfig.SeedParticles)
+                    _caught.Add(fly);
+            }
             _flying.RemoveAll(fly => fly.Arrival <= now);
         }
 
-        private void Cancel() { _start = null; _palm = null; _source = null; _receivedAt = null; _flying.Clear(); _caught.Clear(); _waiting.Clear(); _nextDot = 0; }
-        private float PhotoDotRadius(PhonePose phone) => phone.Width / (ChoreographyConfig.PhotoRows * _colors.Aspect) * 0.84f;
-        private static float PickupRadius(PhotoDot dot) => 0.00018f + (0.00087f - 0.00018f) * Mathf.Pow(dot.Grain, 3.25f);
-        private static Vector3 PalmOffset(Vector3 offset, Vector3 normal) => offset - normal * (0.68f * Vector3.Dot(offset, normal));
-        private static float Smooth(float a, float b, float value) { float t = Mathf.Clamp01((value - a) / (b - a)); return t * t * (3f - 2f * t); }
-        private static float Luma(Color32 color) { Vector3 rgb = new Vector3(color.r, color.g, color.b) / 255f; return Vector3.Dot(rgb, new Vector3(0.2126f, 0.7152f, 0.0722f)); }
+        private void Cancel()
+        {
+            _start = null;
+            _palm = null;
+            _source = null;
+            _receivedAt = null;
+            _flying.Clear();
+            _caught.Clear();
+            _waiting.Clear();
+            _nextDot = 0;
+        }
+
+        private float PhotoDotRadius(PhonePose phone)
+        {
+            return phone.Width / (ChoreographyConfig.PhotoRows * _colors.Aspect) * 0.84f;
+        }
+
+        private static float PickupRadius(PhotoDot dot)
+        {
+            return 0.00018f + (0.00087f - 0.00018f) * Mathf.Pow(dot.Grain, 3.25f);
+        }
+
+        private static Vector3 PalmOffset(Vector3 offset, Vector3 normal)
+        {
+            return offset - normal * (0.68f * Vector3.Dot(offset, normal));
+        }
+
+        private static float Smooth(float a, float b, float value)
+        {
+            float t = Mathf.Clamp01((value - a) / (b - a));
+            return t * t * (3f - 2f * t);
+        }
+
+        private static float Luma(Color32 color)
+        {
+            Vector3 rgb = new Vector3(color.r, color.g, color.b) / 255f;
+            return Vector3.Dot(rgb, new Vector3(0.2126f, 0.7152f, 0.0722f));
+        }
 
         private static Vector3 GrainDirection(int i)
         {
-            float angle = i * 2.39996323f; float z = 2f * (i * 0.61803399f % 1f) - 1f; float r = Mathf.Sqrt(Mathf.Max(0f, 1f - z * z));
+            float angle = i * 2.39996323f;
+            float z = 2f * (i * 0.61803399f % 1f) - 1f;
+            float r = Mathf.Sqrt(Mathf.Max(0f, 1f - z * z));
             return new Vector3(r * Mathf.Cos(angle), z, r * Mathf.Sin(angle));
         }
 

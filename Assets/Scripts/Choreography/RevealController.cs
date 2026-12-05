@@ -48,12 +48,17 @@ namespace PinchDrop.Choreography
                     bootstrap.ImageAdapter.TrackedWidth, bootstrap.ImageAdapter.AnchorId, manualImage)
                 : null;
 
+            if (splatRenderer != null)
+                splatRenderer.SetWorldVisible(_choreography.Reveal.HasValue);
+
             _glows.Clear();
             var result = _choreography.Step(hand, phone,
                 Camera.main != null ? Camera.main.transform.rotation : Quaternion.identity,
                 Camera.main != null ? Camera.main.transform.position : Vector3.zero,
                 _seedPoints, Time.timeAsDouble);
             _glows.AddRange(result);
+            if (phone.HasValue && _glows.Count == 0)
+                AddCornerMarkers(phone.Value, _glows);
 
             if (_choreography.Reveal.HasValue)
             {
@@ -69,6 +74,30 @@ namespace PinchDrop.Choreography
                 bootstrap.SetState(RuntimeState.Transferring);
             else if (_choreography.HasReceived)
                 bootstrap.SetState(RuntimeState.Received);
+        }
+
+        private static void AddCornerMarkers(PhonePose phone, List<Glow> glows)
+        {
+            var corners = new[]
+            {
+                new Vector2(0f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f)
+            };
+
+            foreach (var uv in corners)
+            {
+                Vector3 position = phone.SurfacePoint(uv);
+                glows.Add(new Glow
+                {
+                    Center = new Vector4(position.x, position.y, position.z, 0.85f),
+                    Radius = 0.001f,
+                    Color = Color32.white,
+                    Softness = 0.30f,
+                    Lift = 0.12f
+                });
+            }
         }
 
         private static PinchSample? ToPinchSample(IHandTrackingAdapter hand)
