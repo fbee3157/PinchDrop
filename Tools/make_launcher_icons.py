@@ -11,10 +11,11 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
 
-CROP_BOX = (215, 190, 1350, 1275)
+CROP_BOX = (215, 178, 1350, 1275)
 PAD_RATIO = 1.16
 AVATAR_SCALE = 0.72
 DEFAULT_SOURCE = Path(__file__).resolve().parent / "assets" / "avatar-cleaned.png"
+HOOD_ARC_BBOX = (350, 160, 900, 280)
 DENSITIES = {
     "mipmap-mdpi": 48,
     "mipmap-hdpi": 72,
@@ -24,8 +25,24 @@ DENSITIES = {
 }
 
 
+def repair_hood_outline(source: Image.Image) -> Image.Image:
+    """Restore the crown segment of the bonnet outer outline."""
+    repaired = source.convert("RGB")
+    draw = ImageDraw.Draw(repaired)
+    draw.arc(
+        HOOD_ARC_BBOX,
+        start=30,
+        end=150,
+        fill=(0, 0, 0),
+        width=10,
+    )
+    draw.line((387, 250, 430, 210), fill=(0, 0, 0), width=10)
+    draw.line((863, 250, 820, 210), fill=(0, 0, 0), width=10)
+    return repaired
+
+
 def build_source_icon(source: Image.Image) -> Image.Image:
-    bust = source.convert("RGB").crop(CROP_BOX)
+    bust = repair_hood_outline(source).crop(CROP_BOX)
     padded = Image.new(
         "RGB",
         (int(bust.width * PAD_RATIO), int(bust.height * PAD_RATIO)),
