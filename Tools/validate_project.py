@@ -130,6 +130,10 @@ def check_project_config() -> None:
     ast.parse(tool.read_text(encoding="utf-8"))
     py_compile.compile(str(tool), doraise=True)
 
+    icon_tool = require_file("Tools/make_launcher_icons.py")
+    ast.parse(icon_tool.read_text(encoding="utf-8"))
+    py_compile.compile(str(icon_tool), doraise=True)
+
     for required in (
         "Tools/fetch_assets.sh",
         "README.md",
