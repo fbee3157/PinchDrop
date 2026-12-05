@@ -162,7 +162,7 @@ Run NUnit checks in Unity through **Window → General → Test Runner → EditM
 
 These areas are isolated interfaces or explicit TODOs for Unity Editor integration:
 
-- **SOG v2 and SPZ decoding**: legacy 32-byte SPLAT and common Gaussian PLY parsing are implemented; SOG/SPZ still need a Unity-compatible decompressor or decoder package.
+- **SOG v2 and SPZ decoding**: legacy 32-byte SPLAT and common Gaussian PLY parsing are implemented. SOG v2 stores quantized position, scale, quaternion and SH0 data inside WebP archive images, so a Unity/WebP decoder or an offline archive-to-PLY/SPLAT conversion step is still required; SPZ depends on the separate SPZ codec and likewise remains a decoder seam.
 - **Final Gaussian renderer**: `DefaultSplatPreviewRenderer` draws a Unity point-cloud mesh for verification only. It does not perform depth-sorted alpha-blended Gaussian splatting. `SplatRendererBridge` keeps this preview as the fallback while exposing converted PLY paths, placement matrix and reveal progress to an installed external renderer.
 
 ### Recommended Quest splat renderer: SplatXR
