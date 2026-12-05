@@ -26,6 +26,8 @@ namespace PinchDrop.Core
 
         public SplatScene ActiveScene { get; private set; }
         public Texture2D LoadedPhoto { get; private set; }
+        public SceneEntry SelectedEntry { get; private set; }
+        public bool DirectProjectionActive => projectSceneOnSelect;
 
         private void Awake()
         {
@@ -47,12 +49,18 @@ namespace PinchDrop.Core
         private void OnLibraryReady()
         {
             bootstrap.Library.SceneSelected += OnSceneSelected;
+            SceneEntry firstScene = bootstrap.Library.FirstUsableScene;
+            if (firstScene == null && bootstrap.Library.Scenes.Count > 0)
+                firstScene = bootstrap.Library.Scenes[0];
+            if (firstScene != null)
+                bootstrap.Library.Select(firstScene);
         }
 
         private void OnSceneSelected(SceneEntry entry)
         {
             if (entry == null) return;
 
+            SelectedEntry = entry;
             int version = ++_sceneVersion;
             LoadedPhoto = null;
             ActiveScene = null;
@@ -137,6 +145,7 @@ namespace PinchDrop.Core
 
             ActiveScene = null;
             LoadedPhoto = null;
+            SelectedEntry = null;
             splatRenderer?.Clear();
             reveal?.ResetExperience();
         }
