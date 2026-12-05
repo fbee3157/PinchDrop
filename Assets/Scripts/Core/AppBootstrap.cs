@@ -25,6 +25,7 @@ namespace PinchDrop.Core
         public IPassthroughAdapter PassthroughAdapter { get; private set; }
 
         public event Action<RuntimeState> StateChanged;
+        public event Action LibraryReady;
 
         private void Awake()
         {
@@ -37,6 +38,7 @@ namespace PinchDrop.Core
 
             AdapterBindings.BindHandOrigin(HandAdapter, xrOrigin);
             AdapterBindings.BindPassthroughCamera(PassthroughAdapter, xrCamera);
+            PassthroughAdapter?.SetEnabled(PassthroughAdapter.Supported);
         }
 
         private IEnumerator LoadLibrary()
@@ -45,12 +47,14 @@ namespace PinchDrop.Core
             byte[] manifestBytes = null;
             yield return StreamingAssetLoader.LoadBytes(manifestPath, data => manifestBytes = data);
             Library.LoadFromBytes(manifestBytes);
+            LibraryReady?.Invoke();
         }
 
         private void Update()
         {
             HandAdapter?.Tick();
             ImageAdapter?.Tick();
+            PassthroughAdapter?.Tick();
         }
 
         public void SetState(RuntimeState next)

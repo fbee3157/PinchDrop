@@ -5,33 +5,31 @@ using UnityEngine.UI;
 
 namespace PinchDrop.UI
 {
-    /// <summary>
-    /// In-headset scene menu: scene picker, reveal height/depth, language toggle.
-    /// Replaces upstream SwiftUI Controls panel. Bind buttons/sliders in the Unity scene.
-    /// </summary>
+    /// <summary>Dropdown and placement sliders. Replaces upstream SwiftUI scene picker.</summary>
+    [RequireComponent(typeof(AppBootstrap))]
     public class SceneMenuController : MonoBehaviour
     {
-        [SerializeField] private AppBootstrap bootstrap;
-        [SerializeField] private SceneController sceneController;
         [SerializeField] private Dropdown sceneDropdown;
         [SerializeField] private Slider heightSlider;
         [SerializeField] private Slider depthSlider;
-        [SerializeField] private Text languageLabel;
 
+        private AppBootstrap _bootstrap;
         private AppLanguage _language = AppLanguage.Chinese;
+
+        private AppBootstrap bootstrap
+        {
+            get
+            {
+                if (_bootstrap == null)
+                    _bootstrap = GetComponent<AppBootstrap>();
+                return _bootstrap;
+            }
+        }
 
         private void Awake()
         {
-            bootstrap = bootstrap ?? GetComponent<AppBootstrap>();
-            if (sceneDropdown != null)
-            {
-                sceneDropdown.ClearOptions();
-                var options = new List<Dropdown.OptionData>();
-                foreach (var scene in bootstrap.Library.Scenes)
-                    options.Add(new Dropdown.OptionData(scene.DisplayTitle(_language)));
-                sceneDropdown.AddOptions(options);
-                sceneDropdown.onValueChanged.AddListener(OnScenePicked);
-            }
+            _bootstrap = _bootstrap ?? GetComponent<AppBootstrap>();
+            bootstrap.LibraryReady += InitializeMenu;
 
             if (heightSlider != null)
                 heightSlider.onValueChanged.AddListener(OnHeightChanged);
@@ -39,27 +37,50 @@ namespace PinchDrop.UI
                 depthSlider.onValueChanged.AddListener(OnDepthChanged);
         }
 
+        private void OnDestroy()
+        {
+            if (bootstrap != null)
+                bootstrap.LibraryReady -= InitializeMenu;
+        }
+
+        private void InitializeMenu()
+        {
+            if (bootstrap?.Library == null || sceneDropdown == null)
+                return;
+
+            sceneDropdown.ClearOptions();
+            var options = new List<Dropdown.OptionData>();
+            foreach (var scene in bootstrap.Library.Scenes)
+                options.Add(new Dropdown.OptionData(scene.DisplayTitle(_language)));
+            sceneDropdown.AddOptions(options);
+            sceneDropdown.onValueChanged.AddListener(OnScenePicked);
+        }
+
         private void OnScenePicked(int index)
         {
             if (index < 0 || index >= bootstrap.Library.Scenes.Count) return;
-            bootstrap.Library.Select(bootstrap.Library.Scenes[index]);
+            var scene = bootstrap.Library.Scenes[index];
+            bootstrap.Library.Select(scene.id);
         }
 
-        private void OnHeightChanged(float cm)
+        private void OnHeightChanged(float value)
         {
-            if (sceneController?.ActiveScene != null) sceneController.ActiveScene.HeightCm = cm;
+            if (bootstrap?.Library == null) return;
+            var active = bootstrap.Library.Active;
+            if (active != null) active.HeightCm = value;
         }
 
-        private void OnDepthChanged(float cm)
+        private void OnDepthChanged(float value)
         {
-            if (sceneController?.ActiveScene != null) sceneController.ActiveScene.DepthCm = cm;
+            if (bootstrap?.Library == null) return;
+            var active = bootstrap.Library.Active;
+            if (active != null) active.DepthCm = value;
         }
 
-        public void ToggleLanguage()
+        public void SetLanguage(AppLanguage language)
         {
-            _language = _language == AppLanguage.Chinese ? AppLanguage.English : AppLanguage.Chinese;
-            if (languageLabel != null)
-                languageLabel.text = _language.Text("语言", "Language");
+            _language = language;
+            InitializeMenu();
         }
     }
 }

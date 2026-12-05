@@ -5,9 +5,8 @@ using PinchDrop.XR;
 namespace PinchDrop.PlatformAdapters.Meta
 {
     /// <summary>
-    /// Quest passthrough bridge. Unity OpenXR: Meta exposes passthrough through the AR Foundation camera
-    /// subsystem; this adapter keeps the camera background transparent and toggles the AR camera manager
-    /// without taking a hard compile dependency on AR Foundation.
+    /// Meta OpenXR passthrough bridge. The AR Camera Manager reference is resolved reflectively so
+    /// this project does not take a compile-time AR Foundation package reference.
     /// </summary>
     public class MetaPassthroughAdapter : IPassthroughAdapter
     {
@@ -16,36 +15,34 @@ namespace PinchDrop.PlatformAdapters.Meta
 
         public bool Supported => true;
 
-        public Camera CameraReference
+        public void BindCamera(Camera camera)
         {
-            set => _camera = value;
+            _camera = camera;
         }
 
         public void SetEnabled(bool enabled)
         {
             _enabled = enabled;
-            ApplyCameraState();
+            Tick();
         }
 
         public void Tick()
         {
             if (_camera == null)
-                _camera = Camera.main;
-            ApplyCameraState();
-        }
-
-        private void ApplyCameraState()
-        {
-            if (_camera == null)
                 return;
 
+            Color background = _camera.backgroundColor;
             if (_enabled)
             {
                 _camera.clearFlags = CameraClearFlags.SolidColor;
-                Color background = _camera.backgroundColor;
                 background.a = 0f;
-                _camera.backgroundColor = background;
             }
+            else
+            {
+                _camera.clearFlags = CameraClearFlags.SolidColor;
+                background.a = 1f;
+            }
+            _camera.backgroundColor = background;
 
             Type managerType = Type.GetType("UnityEngine.XR.ARFoundation.ARCameraManager, Unity.XR.ARFoundation");
             if (managerType == null)
@@ -55,7 +52,8 @@ namespace PinchDrop.PlatformAdapters.Meta
             if (manager == null)
                 return;
 
-            managerType.GetProperty("enabled")?.SetValue(manager, _enabled);
+            var enabledProperty = managerType.GetProperty("enabled");
+            enabledProperty?.SetValue(manager, _enabled);
         }
     }
 }

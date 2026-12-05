@@ -29,6 +29,19 @@ namespace PinchDrop.Core
         private void Awake()
         {
             bootstrap = bootstrap ?? GetComponent<AppBootstrap>();
+            bootstrap.LibraryReady += OnLibraryReady;
+        }
+
+        private void OnDestroy()
+        {
+            if (bootstrap != null)
+                bootstrap.LibraryReady -= OnLibraryReady;
+            if (bootstrap?.Library != null)
+                bootstrap.Library.SceneSelected -= OnSceneSelected;
+        }
+
+        private void OnLibraryReady()
+        {
             bootstrap.Library.SceneSelected += OnSceneSelected;
         }
 
