@@ -1,10 +1,14 @@
 # Launcher icons
 
-The Quest/Android launcher icons are generated from the selected avatar source image.
+The Quest/Android launcher icons are generated from `Tools/assets/avatar-cleaned.png`.
+That bundled source has had the original halftone dot grid removed; the generator
+only handles badge framing, relief, resizing, and density output.
 
 Regenerate them on the build machine with:
 
 ```sh
+python3 Tools/make_launcher_icons.py
+# Optional explicit source:
 python3 Tools/make_launcher_icons.py /path/to/source-avatar.png
 ```
 
