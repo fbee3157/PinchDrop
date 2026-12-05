@@ -10,8 +10,8 @@ namespace PinchDrop.PlatformAdapters.Meta
 {
     /// <summary>
     /// Quest hand adapter backed by Unity XR Hands. Thumb-index distance supplies <see cref="PinchGap"/>;
-    /// the palm pose is built from wrist, knuckle and fingertip joints following upstream StageRenderer.
-    /// The XR Origin transform converts subsystem-local joint poses to world space.
+    /// the tracked palm joints supply palm center and normal. A small stable-frame debounce prevents
+    /// fingertip jitter from firing repeated pinch/release events.
     /// </summary>
     public class MetaHandTrackingAdapter : IHandTrackingAdapter
     {
@@ -19,8 +19,13 @@ namespace PinchDrop.PlatformAdapters.Meta
         private XRHandSubsystem _subsystem;
         private Transform _origin;
         private bool _wasPinched;
+        private int _pinchStableFrames;
+        private int _openStableFrames;
+        private bool _preferRight = true;
 
         public bool IsTracked { get; private set; }
+        public PinchHandSide ActiveHandSide { get; private set; } = PinchHandSide.None;
+        public bool IsGestureSuppressed { get; private set; }
         public Vector3 PalmCenter { get; private set; }
         public Vector3 PalmNormal { get; private set; } = Vector3.up;
         public float? PinchGap { get; private set; }
@@ -30,13 +35,20 @@ namespace PinchDrop.PlatformAdapters.Meta
 
         public void BindOrigin(Transform origin) => _origin = origin;
 
+        /// <summary>
+        /// External suppression seam for a Meta system gesture or headset menu. The adapter retains its
+        /// latest pose but stops feeding application reveal input while suppressed.
+        /// </summary>
+        public void SetGestureSuppressed(bool suppressed) => IsGestureSuppressed = suppressed;
+
         public void Tick()
         {
             RefreshSubsystem();
             IsTracked = false;
+            ActiveHandSide = PinchHandSide.None;
             PinchGap = null;
 
-            if (_subsystem == null || !_subsystem.running)
+            if (_subsystem == null || !_subsystem.running || IsGestureSuppressed)
                 return;
 
             XRHand hand = ChooseHand(_subsystem.rightHand, _subsystem.leftHand);
@@ -44,6 +56,7 @@ namespace PinchDrop.PlatformAdapters.Meta
                 return;
 
             IsTracked = true;
+            ActiveHandSide = hand.handedness == Handedness.Right ? PinchHandSide.Right : PinchHandSide.Left;
             bool hasThumb = TryGetJoint(hand, XRHandJointID.ThumbTip, out Pose thumbPose);
             bool hasIndex = TryGetJoint(hand, XRHandJointID.IndexTip, out Pose indexPose);
             bool hasPalm = TryBuildPalm(hand, out Vector3 palmCenterLocal, out Vector3 palmNormalLocal);
@@ -59,17 +72,37 @@ namespace PinchDrop.PlatformAdapters.Meta
 
             float gap = Vector3.Distance(thumbPose.position, indexPose.position);
             PinchGap = gap;
+            UpdatePinchState(gap);
+        }
 
-            if (gap <= ChoreographyConfig.PinchIn && !_wasPinched)
+        private void UpdatePinchState(float gap)
+        {
+            if (gap <= ChoreographyConfig.PinchIn)
             {
-                _wasPinched = true;
-                OnPinch?.Invoke();
+                _openStableFrames = 0;
+                _pinchStableFrames++;
+                if (!_wasPinched && _pinchStableFrames >= ChoreographyConfig.PinchStableFrames)
+                {
+                    _wasPinched = true;
+                    OnPinch?.Invoke();
+                }
+                return;
             }
-            else if (gap >= ChoreographyConfig.PinchOut && _wasPinched)
+
+            if (gap >= ChoreographyConfig.PinchOut)
             {
-                _wasPinched = false;
-                OnRelease?.Invoke();
+                _pinchStableFrames = 0;
+                _openStableFrames++;
+                if (_wasPinched && _openStableFrames >= ChoreographyConfig.OpenHandFrames)
+                {
+                    _wasPinched = false;
+                    OnRelease?.Invoke();
+                }
+                return;
             }
+
+            _pinchStableFrames = 0;
+            _openStableFrames = 0;
         }
 
         private bool TryBuildPalm(XRHand hand, out Vector3 centerLocal, out Vector3 normalLocal)
@@ -112,10 +145,18 @@ namespace PinchDrop.PlatformAdapters.Meta
             _subsystem = null;
         }
 
-        private static XRHand ChooseHand(XRHand right, XRHand left)
+        private XRHand ChooseHand(XRHand right, XRHand left)
         {
-            if (right.isTracked) return right;
-            return left;
+            if (_preferRight)
+            {
+                if (right.isTracked) return right;
+                _preferRight = false;
+                return left;
+            }
+
+            if (left.isTracked) return left;
+            _preferRight = true;
+            return right;
         }
 
         private static bool TryGetJoint(XRHand hand, XRHandJointID jointId, out Pose pose)
