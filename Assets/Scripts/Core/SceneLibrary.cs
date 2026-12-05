@@ -59,6 +59,31 @@ namespace PinchDrop.Core
             return _scenes.Find(s => s.id == id);
         }
 
+        /// <summary>
+        /// First scene whose model can be decoded by the current Unity loader. SOG/SPZ remain
+        /// decoder seams, so cold start prefers a legacy SPLAT or PLY scene instead of showing an
+        /// empty point cloud.
+        /// </summary>
+        public SceneEntry FirstUsableScene
+        {
+            get
+            {
+                foreach (SceneEntry entry in _scenes)
+                {
+                    if (IsRuntimeUsable(entry))
+                        return entry;
+                }
+                return null;
+            }
+        }
+
+        private static bool IsRuntimeUsable(SceneEntry entry)
+        {
+            if (entry == null || string.IsNullOrEmpty(entry.model)) return false;
+            string extension = Path.GetExtension(entry.model).ToLowerInvariant();
+            return extension == ".splat" || extension == ".ply";
+        }
+
         public string PhotoPath(SceneEntry entry)
         {
             return Path.Combine(Application.streamingAssetsPath, SceneFolder, entry.photo);
