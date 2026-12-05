@@ -170,7 +170,7 @@ These areas are isolated interfaces or explicit TODOs for Unity Editor integrati
 | Aras UnityGaussianSplatting | Desktop/editor fallback candidate; not the primary Quest renderer | MIT, PLY/SPZ; supported desktop graphics APIs are D3D12/Vulkan/Metal/Linux Vulkan, while Android/Quest support remains untested in its package notes |
 
 Runtime asset path: legacy 32-byte `.splat` files are parsed in `GaussianSplatLoader`; `SplatPlyWriter` exports standard Gaussian PLY for interchange, and `SplatCsvWriter` exports the SplatXR BaseRenderer CSV format through `SplatRendererBridge`. `.sog` and `.spz` still need a Unity-compatible decoder or an offline conversion step before SplatXR can load them.
-- **Reference-image tracking**: `MetaImageTrackingAdapter` keeps the upstream confirmation delay and smoothing; a scene-side AR Foundation/OpenXR polling component must call `Observe(Pose, width, sceneId, sampleTime, now)` with each tracked image.
+- **Reference-image tracking**: `MetaImageTrackingAdapter` keeps the upstream confirmation delay and smoothing as a future polling seam. When no tracked reference-image provider is available, `ManualForwardImageTrackingAdapter` keeps a phone pose in front of the Main Camera so the state machine can run; replace it with a scene-side AR Foundation/OpenXR polling bridge when tracked poses are available.
 - **Passthrough composition layers**: `MetaPassthroughAdapter` keeps the camera background transparent and toggles the AR camera manager; custom Meta composition-layer blending can be added through the same adapter seam.
 
 Do not replace these adapter interfaces with vendor-specific code in the `Core` or `Choreography` namespaces.

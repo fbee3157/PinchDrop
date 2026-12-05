@@ -27,7 +27,7 @@ APK build and Quest 3 device tests must run on the MacBook with Unity Android su
 
 ## Integration TODOs
 
-- Add the scene-side AR Foundation/OpenXR polling component that calls `MetaImageTrackingAdapter.Observe`; fall back to manual placement when image tracking is unsupported.
+- Replace `ManualForwardImageTrackingAdapter` with a scene-side AR Foundation/OpenXR polling bridge that calls `MetaImageTrackingAdapter.Observe` when a tracked reference-image provider becomes available.
 - Add custom Meta composition-layer blending to `MetaPassthroughAdapter` only if selective passthrough or layer ordering is required.
 - Keep `DefaultSplatPreviewRenderer` as the diagnostic fallback through `SplatRendererBridge`; bind the selected production renderer (SplatXR recommended for Quest 3) to the bridge's PLY/CSV buffers and paths, placement matrix and reveal progress.
 - Implement SOG v2 and SPZ decompression in `GaussianSplatLoader`; legacy 32-byte SPLAT and common Gaussian PLY parsing are already implemented.
