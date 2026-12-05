@@ -4,7 +4,9 @@ using PinchDrop.Choreography;
 using PinchDrop.Core;
 using PinchDrop.PlatformAdapters.Manual;
 using PinchDrop.PlatformAdapters.Meta;
+using PinchDrop.PlatformAdapters.Stub;
 using PinchDrop.Rendering;
+using PinchDrop.XR;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -129,6 +131,26 @@ namespace PinchDrop.Tests
             Assert.IsNotNull(adapter.Meta);
             Assert.AreEqual("scene", adapter.AnchorId);
             adapter.Clear();
+        }
+
+        [Test]
+        public void Probe_UsesManualImageFallbackOutsideQuest()
+        {
+            PlatformProbe.Probe(out _, out var image, out _);
+
+            Assert.IsInstanceOf<ManualForwardImageTrackingAdapter>(image);
+        }
+
+        [Test]
+        public void StubHandAdapter_ReportsHandSideAndSuppressionState()
+        {
+            var hand = new StubHandTrackingAdapter();
+
+            Assert.AreEqual(PinchHandSide.None, hand.ActiveHandSide);
+            Assert.IsFalse(hand.IsGestureSuppressed);
+
+            hand.SetGestureSuppressed(true);
+            Assert.IsTrue(hand.IsGestureSuppressed);
         }
 
         [Test]
