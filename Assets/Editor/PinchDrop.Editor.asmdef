@@ -2,7 +2,8 @@
   "name": "PinchDrop.Editor",
   "rootNamespace": "PinchDrop",
   "references": [
-    "PinchDrop.Runtime"
+    "PinchDrop.Runtime",
+    "UnityEngine.UI"
   ],
   "includePlatforms": [
     "Editor"

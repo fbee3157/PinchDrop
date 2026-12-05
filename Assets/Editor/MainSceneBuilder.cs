@@ -1,6 +1,7 @@
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.UI;
 using PinchDrop.Choreography;
 using PinchDrop.Core;
 using PinchDrop.Rendering;
@@ -33,7 +34,7 @@ namespace PinchDrop.Editor
             var bootstrap = bootstrapGameObject.AddComponent<AppBootstrap>();
             var sceneController = bootstrapGameObject.AddComponent<SceneController>();
             var reveal = bootstrapGameObject.AddComponent<RevealController>();
-            bootstrapGameObject.AddComponent<SceneMenuController>();
+            var menu = bootstrapGameObject.AddComponent<SceneMenuController>();
             var props = bootstrapGameObject.AddComponent<PropModelManager>();
             var bridge = bootstrapGameObject.AddComponent<SplatRendererBridge>();
             var glow = bootstrapGameObject.AddComponent<GlowPointRenderer>();
@@ -73,6 +74,8 @@ namespace PinchDrop.Editor
                 Wire(photoSurface, "photoMaterial", photoMaterial);
             }
 
+            CreateGlassMenu(menu);
+
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.Refresh();
@@ -89,6 +92,75 @@ namespace PinchDrop.Editor
             var child = new GameObject(name);
             child.transform.SetParent(parent);
             return child.AddComponent<MeshFilter>();
+        }
+
+        private static void CreateGlassMenu(SceneMenuController menu)
+        {
+            var canvasGameObject = new GameObject("PinchDrop Glass UI", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            var canvas = canvasGameObject.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+
+            var scaler = canvasGameObject.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+
+            var canvasRect = canvasGameObject.GetComponent<RectTransform>();
+            canvasRect.anchorMin = Vector2.zero;
+            canvasRect.anchorMax = Vector2.one;
+            canvasRect.offsetMin = Vector2.zero;
+            canvasRect.offsetMax = Vector2.zero;
+
+            var panelGameObject = new GameObject("Glass Menu Panel", typeof(RectTransform), typeof(Image));
+            panelGameObject.transform.SetParent(canvasGameObject.transform);
+            var panelRect = panelGameObject.GetComponent<RectTransform>();
+            panelRect.anchorMin = new Vector2(1f, 0f);
+            panelRect.anchorMax = new Vector2(1f, 0f);
+            panelRect.pivot = new Vector2(1f, 0f);
+            panelRect.sizeDelta = new Vector2(340f, 240f);
+            panelRect.anchoredPosition = new Vector2(-24f, 24f);
+
+            Shader glassShader = Shader.Find("PinchDrop/GlassUI");
+            if (glassShader != null)
+            {
+                var glassMaterial = new Material(glassShader) { name = "PinchDrop Glass UI Material" };
+                panelGameObject.GetComponent<Image>().material = glassMaterial;
+            }
+
+            Dropdown dropdown = CreateControl<Dropdown>(panelGameObject.transform, "Scene Dropdown", new Vector2(0f, 36f), new Vector2(0f, -16f));
+            Slider heightSlider = CreateControl<Slider>(panelGameObject.transform, "Height Slider", new Vector2(0f, 32f), new Vector2(0f, -64f));
+            Slider depthSlider = CreateControl<Slider>(panelGameObject.transform, "Depth Slider", new Vector2(0f, 32f), new Vector2(0f, -112f));
+
+            var labelGameObject = new GameObject("Language Label", typeof(RectTransform), typeof(Text));
+            labelGameObject.transform.SetParent(panelGameObject.transform);
+            RectTransform labelRect = labelGameObject.GetComponent<RectTransform>();
+            labelRect.anchorMin = new Vector2(0f, 0f);
+            labelRect.anchorMax = new Vector2(1f, 0f);
+            labelRect.pivot = new Vector2(0.5f, 0f);
+            labelRect.sizeDelta = new Vector2(0f, 32f);
+            labelRect.anchoredPosition = new Vector2(0f, 16f);
+
+            Text languageLabel = labelGameObject.GetComponent<Text>();
+            languageLabel.text = "Language";
+            languageLabel.color = Color.white;
+            languageLabel.alignment = TextAnchor.MiddleCenter;
+
+            Wire(menu, "sceneDropdown", dropdown);
+            Wire(menu, "heightSlider", heightSlider);
+            Wire(menu, "depthSlider", depthSlider);
+            Wire(menu, "languageLabel", languageLabel);
+        }
+
+        private static T CreateControl<T>(Transform parent, string name, Vector2 size, Vector2 position) where T : Component
+        {
+            var control = new GameObject(name, typeof(RectTransform), typeof(T));
+            control.transform.SetParent(parent);
+            RectTransform rect = control.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(1f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.sizeDelta = size;
+            rect.anchoredPosition = position;
+            return control.GetComponent<T>();
         }
 
         private static void Wire(Object target, string propertyName, Object value)
