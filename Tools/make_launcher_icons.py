@@ -9,9 +9,9 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
-CROP_BOX = (220, 140, 1240, 1135)
+CROP_BOX = (255, 165, 1195, 1115)
 PAD_RATIO = 1.16
 DENSITIES = {
     "mipmap-mdpi": 48,
@@ -36,11 +36,30 @@ def build_source_icon(source: Image.Image) -> Image.Image:
             (padded.height - bust.height) // 2,
         ),
     )
-    return padded
+
+    # Low-opacity emboss gives the flat line art a lightly raised badge feel.
+    embossed = padded.filter(ImageFilter.EMBOSS)
+    relief = Image.blend(padded, embossed, 0.18)
+    return relief.filter(ImageFilter.GaussianBlur(0.4))
+
+
+def add_depth(icon: Image.Image, size: int) -> Image.Image:
+    base = icon.resize((size, size), Image.Resampling.LANCZOS).convert("RGBA")
+    shadow = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+    shadow_alpha = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(shadow_alpha).ellipse(
+        (size // 10, size // 10, size - size // 10 - 1, size - size // 10 - 1),
+        fill=120,
+    )
+    shadow_layer = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    shadow_layer.putalpha(shadow_alpha)
+    shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(max(4, size // 32)))
+    shadow.alpha_composite(shadow_layer)
+    return Image.alpha_composite(shadow, base)
 
 
 def save_round_icon(icon: Image.Image, size: int, path: Path) -> None:
-    rgba = icon.resize((size, size), Image.Resampling.LANCZOS).convert("RGBA")
+    rgba = add_depth(icon, size)
     mask = Image.new("L", (size, size), 0)
     ImageDraw.Draw(mask).ellipse((0, 0, size - 1, size - 1), fill=255)
     rgba.putalpha(mask)
@@ -65,15 +84,13 @@ def main() -> int:
     for density, size in DENSITIES.items():
         out_dir = res / density
         out_dir.mkdir(parents=True, exist_ok=True)
-        square = icon.resize((size, size), Image.Resampling.LANCZOS)
-        square.save(out_dir / "ic_launcher.png", optimize=True)
+        square = add_depth(icon, size)
+        square.convert("RGB").save(out_dir / "ic_launcher.png", optimize=True)
         save_round_icon(icon, size, out_dir / "ic_launcher_round.png")
 
     docs = args.project_root / "docs/assets"
     docs.mkdir(parents=True, exist_ok=True)
-    icon.resize((512, 512), Image.Resampling.LANCZOS).save(
-        docs / "pinchdrop-icon-512.png", optimize=True
-    )
+    add_depth(icon, 512).save(docs / "pinchdrop-icon-512.png", optimize=True)
     return 0
 
 
