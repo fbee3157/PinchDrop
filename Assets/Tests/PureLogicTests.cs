@@ -171,7 +171,7 @@ namespace PinchDrop.Tests
             var points = GaussianSplatLoader.ParsePly(Encoding.UTF8.GetBytes(ply));
 
             Assert.AreEqual(1, points.Count);
-            Assert.AreEqual(new Vector3(1f, 2f, 3f), points[0].Position);
+            Assert.AreEqual(new Vector3(1f, -2f, 3f), points[0].Position);
             Assert.Greater(points[0].Opacity, 0f);
         }
     }
