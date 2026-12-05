@@ -1,0 +1,17 @@
+{
+  "name": "PinchDrop.Editor",
+  "rootNamespace": "PinchDrop",
+  "references": [
+    "PinchDrop.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": []
+}
