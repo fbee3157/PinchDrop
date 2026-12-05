@@ -36,13 +36,14 @@ namespace PinchDrop.Tests
         }
 
         [Test]
-        public void PhonePose_PreservesCenterAndWidth()
+        public void PhonePose_PreservesCenterWidthAndAspect()
         {
             var pose = new Pose(new Vector3(1f, 2f, 3f), Quaternion.identity);
-            var phone = PhonePose.FromPose(pose, new Vector3(0f, 0f, 10f), 0.069f, "test");
+            var phone = PhonePose.FromPose(pose, new Vector3(0f, 0f, 10f), 0.069f, "test", false, 1.5f);
 
             Assert.AreEqual(new Vector3(1f, 2f, 3f), phone.Center);
             Assert.AreEqual(0.069f, phone.Width, 1e-6f);
+            Assert.AreEqual(1.5f, phone.Aspect, 1e-6f);
             Assert.AreEqual("test", phone.AnchorId);
         }
 
@@ -130,6 +131,17 @@ namespace PinchDrop.Tests
             Assert.AreEqual(1, vertices.Count);
             Assert.AreEqual(1, colors.Count);
             Assert.AreEqual(127, colors[0].a);
+        }
+
+        [Test]
+        public void PhotoSurface_IsNullBeforeExperienceStarts()
+        {
+            var sampler = new PhotoColorSampler(null);
+            var controller = new ChoreographyController(sampler);
+            var pose = new Pose(Vector3.zero, Quaternion.identity);
+            var phone = PhonePose.FromPose(pose, Vector3.forward, 0.069f, "test", false, 1.5f);
+
+            Assert.IsNull(controller.PhotoSurface(phone, 0.0));
         }
 
         [Test]
