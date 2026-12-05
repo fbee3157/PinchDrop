@@ -22,6 +22,9 @@ namespace PinchDrop.Editor
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel29;
             PlayerSettings.applicationIdentifier = "com.pinchdrop.quest";
+            PlayerSettings.companyName = "PinchDrop";
+            PlayerSettings.productName = "PinchDrop Quest";
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
 
             string outputDirectory = Path.GetDirectoryName(OutputPath);
             if (!string.IsNullOrEmpty(outputDirectory))
