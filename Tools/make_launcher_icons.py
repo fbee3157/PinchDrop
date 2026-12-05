@@ -15,7 +15,7 @@ CROP_BOX = (215, 178, 1350, 1275)
 PAD_RATIO = 1.16
 AVATAR_SCALE = 0.72
 DEFAULT_SOURCE = Path(__file__).resolve().parent / "assets" / "avatar-cleaned.png"
-HOOD_ARC_BBOX = (350, 160, 900, 280)
+HOOD_ARC_BBOX = (500, 178, 770, 215)
 DENSITIES = {
     "mipmap-mdpi": 48,
     "mipmap-hdpi": 72,
@@ -36,8 +36,8 @@ def repair_hood_outline(source: Image.Image) -> Image.Image:
         fill=(0, 0, 0),
         width=10,
     )
-    draw.line((387, 250, 430, 210), fill=(0, 0, 0), width=10)
-    draw.line((863, 250, 820, 210), fill=(0, 0, 0), width=10)
+    draw.line((500, 206, 519, 211), fill=(0, 0, 0), width=10)
+    draw.line((770, 206, 747, 180), fill=(0, 0, 0), width=10)
     return repaired
 
 
