@@ -16,6 +16,8 @@ namespace PinchDrop.Rendering
         [SerializeField] private DefaultSplatPreviewRenderer previewRenderer;
         [SerializeField] private Object externalRenderer;
 
+        private const int RecommendedSplatxrSplatCount = 200000;
+
         private readonly List<SplatPoint> _world = new List<SplatPoint>();
         private readonly List<SplatPoint> _prop = new List<SplatPoint>();
         private Matrix4x4 _sceneMatrix = Matrix4x4.identity;
@@ -42,6 +44,7 @@ namespace PinchDrop.Rendering
 
             WorldPlyBytes = SplatPlyWriter.Write(_world);
             WorldCsvBytes = SplatCsvWriter.Write(_world);
+            WarnIfOverRecommendedSplatCount(_world.Count, "world");
             WorldPlyPath = SplatPlyWriter.WriteTempFile(_world, $"{gameObject.name}-world");
             WorldCsvPath = SplatCsvWriter.WriteTempFile(_world, $"{gameObject.name}-world");
             if (previewRenderer != null)
@@ -56,6 +59,7 @@ namespace PinchDrop.Rendering
 
             PropPlyBytes = SplatPlyWriter.Write(_prop);
             PropCsvBytes = SplatCsvWriter.Write(_prop);
+            WarnIfOverRecommendedSplatCount(_prop.Count, "prop");
             PropPlyPath = SplatPlyWriter.WriteTempFile(_prop, $"{gameObject.name}-prop");
             PropCsvPath = SplatCsvWriter.WriteTempFile(_prop, $"{gameObject.name}-prop");
             if (previewRenderer != null)
@@ -90,6 +94,12 @@ namespace PinchDrop.Rendering
             var externalGameObject = GetExternalGameObject();
             if (externalGameObject != null)
                 externalGameObject.SetActive(visible);
+        }
+
+        private static void WarnIfOverRecommendedSplatCount(int count, string label)
+        {
+            if (count > RecommendedSplatxrSplatCount)
+                Debug.LogWarning($"[PinchDrop] SplatXR {label} scene has {count:N0} splats; the recommended maximum is {RecommendedSplatxrSplatCount:N0}.");
         }
 
         private GameObject GetExternalGameObject()
