@@ -116,6 +116,16 @@ def check_project_config() -> None:
     android = require_file("Assets/Plugins/Android/AndroidManifest.xml")
     ET.parse(android)
 
+    for density in (
+        "mipmap-mdpi",
+        "mipmap-hdpi",
+        "mipmap-xhdpi",
+        "mipmap-xxhdpi",
+        "mipmap-xxxhdpi",
+    ):
+        for icon_name in ("ic_launcher.png", "ic_launcher_round.png"):
+            require_file(f"Assets/Plugins/Android/res/{density}/{icon_name}")
+
     tool = require_file("Tools/add_scene.py")
     ast.parse(tool.read_text(encoding="utf-8"))
     py_compile.compile(str(tool), doraise=True)
