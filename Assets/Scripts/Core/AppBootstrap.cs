@@ -24,6 +24,7 @@ namespace PinchDrop.Core
         public IHandTrackingAdapter HandAdapter { get; private set; }
         public IImageTrackingAdapter ImageAdapter { get; private set; }
         public IPassthroughAdapter PassthroughAdapter { get; private set; }
+        public Camera CameraReference => xrCamera;
 
         public event Action<RuntimeState> StateChanged;
         public event Action LibraryReady;

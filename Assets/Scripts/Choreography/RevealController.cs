@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using PinchDrop.Core;
 using PinchDrop.PlatformAdapters.Manual;
+using PinchDrop.PlatformAdapters.Meta;
 using PinchDrop.Rendering;
 using PinchDrop.XR;
 
@@ -46,9 +47,19 @@ namespace PinchDrop.Choreography
             if (_choreography == null) return;
 
             var hand = ToPinchSample(bootstrap.HandAdapter);
-            bool manualImage = bootstrap.ImageAdapter is ManualForwardImageTrackingAdapter;
+            Camera camera = bootstrap.CameraReference != null ? bootstrap.CameraReference : Camera.main;
+            Transform cameraTransform = camera != null ? camera.transform : null;
+
+            bool manualImage = bootstrap.ImageAdapter switch
+            {
+                ManualForwardImageTrackingAdapter => true,
+                QuestImageTrackingAdapter questImage => !questImage.Meta.IsTracked,
+                _ => false
+            };
+
             PhonePose? phone = bootstrap.ImageAdapter.IsTracked
-                ? PhonePose.FromPose(bootstrap.ImageAdapter.TrackedPose, Camera.main != null ? Camera.main.transform.position : Vector3.zero,
+                ? PhonePose.FromPose(bootstrap.ImageAdapter.TrackedPose,
+                    cameraTransform != null ? cameraTransform.position : Vector3.zero,
                     bootstrap.ImageAdapter.TrackedWidth, bootstrap.ImageAdapter.AnchorId, manualImage, _sampler?.Aspect ?? 1f)
                 : null;
 
@@ -57,8 +68,8 @@ namespace PinchDrop.Choreography
 
             _glows.Clear();
             var result = _choreography.Step(hand, phone,
-                Camera.main != null ? Camera.main.transform.rotation : Quaternion.identity,
-                Camera.main != null ? Camera.main.transform.position : Vector3.zero,
+                cameraTransform != null ? cameraTransform.rotation : Quaternion.identity,
+                cameraTransform != null ? cameraTransform.position : Vector3.zero,
                 _seedPoints, Time.timeAsDouble);
             _glows.AddRange(result);
             ActiveSurface = _choreography.PhotoSurface(phone, Time.timeAsDouble);
