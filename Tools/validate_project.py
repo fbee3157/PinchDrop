@@ -116,6 +116,8 @@ def check_project_config() -> None:
     android = require_file("Assets/Plugins/Android/AndroidManifest.xml")
     ET.parse(android)
 
+    # Launcher icons live outside Assets/Plugins/Android/res (Unity 6 rejects resources there);
+    # they are assigned to the player through PlayerSettings by HeadlessBuilder.
     for density in (
         "mipmap-mdpi",
         "mipmap-hdpi",
@@ -124,7 +126,8 @@ def check_project_config() -> None:
         "mipmap-xxxhdpi",
     ):
         for icon_name in ("ic_launcher.png", "ic_launcher_round.png"):
-            require_file(f"Assets/Plugins/Android/res/{density}/{icon_name}")
+            require_file(f"Assets/Artwork/launcher/{density}/{icon_name}")
+    require_file("Assets/Artwork/app-icon.png")
 
     tool = require_file("Tools/add_scene.py")
     ast.parse(tool.read_text(encoding="utf-8"))

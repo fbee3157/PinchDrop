@@ -195,7 +195,7 @@ namespace PinchDrop.Choreography
             if (_receivedAt.HasValue && now - _receivedAt.Value >= ChoreographyConfig.ReceiptPause
                 && currentGap.HasValue && currentGap.Value >= ChoreographyConfig.PinchOut)
             {
-                Reveal = Reveal.Create(_palm.Value.Center, headRotation, headPosition, samples, now);
+                Reveal = PinchDrop.Choreography.Reveal.Create(_palm.Value.Center, headRotation, headPosition, samples, now);
                 return Glows(now, _palm.Value, now);
             }
 
@@ -265,7 +265,7 @@ namespace PinchDrop.Choreography
                 float progress = Mathf.Clamp01((float)(releaseAge / ChoreographyConfig.SeedScatterSeconds));
                 if (progress >= 1f) continue;
 
-                float held = Mathf.Max(0f, Mathf.Min((float)now, openedAt ?? (double)now) - caught.Arrival);
+                float held = Mathf.Max(0f, (float)(Math.Min(now, openedAt ?? now) - caught.Arrival));
                 float settle = 0.56f + 0.44f * Mathf.Exp(-7f * held);
                 Vector3 offset = PalmOffset(caught.Dot.Landing, palm.Normal) * settle * (1f - 0.28f * contact);
                 float spread = Smooth(0f, 0.82f, progress);

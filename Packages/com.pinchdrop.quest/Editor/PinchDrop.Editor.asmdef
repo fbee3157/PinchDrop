@@ -3,7 +3,13 @@
   "rootNamespace": "PinchDrop",
   "references": [
     "PinchDrop.Runtime",
-    "UnityEngine.UI"
+    "UnityEngine.UI",
+    "Unity.XR.Management",
+    "Unity.XR.Management.Editor",
+    "Unity.XR.OpenXR",
+    "Unity.XR.OpenXR.Editor",
+    "Unity.XR.CoreUtils.Editor",
+    "Unity.InputSystem"
   ],
   "includePlatforms": [
     "Editor"

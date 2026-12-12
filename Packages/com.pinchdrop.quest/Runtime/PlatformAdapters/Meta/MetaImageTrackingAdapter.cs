@@ -18,6 +18,8 @@ namespace PinchDrop.PlatformAdapters.Meta
         private Quaternion _rotation = Quaternion.identity;
         private double _observedAt = double.NegativeInfinity;
         private double _lastSampleTime = double.NegativeInfinity;
+        private double _firstObservedAt = double.NegativeInfinity;
+        private bool _tracking;
 
         public bool IsTracked { get; private set; }
         public Pose TrackedPose { get; private set; }
@@ -61,16 +63,25 @@ namespace PinchDrop.PlatformAdapters.Meta
                 TrackedWidth = Mathf.Lerp(TrackedWidth, physicalWidthMeters, widthAlpha);
             }
 
+            if (!_tracking)
+            {
+                // Start the confirmation window on the first observation of a new tracking session.
+                _tracking = true;
+                _firstObservedAt = now;
+            }
+
             _sceneId = sceneId;
             _lastSampleTime = sampleTime;
             _observedAt = now;
             TrackedPose = new Pose(_center, _rotation);
-            IsTracked = now - _observedAt >= ConfirmationSeconds;
+            IsTracked = now - _firstObservedAt >= ConfirmationSeconds;
         }
 
         public void Clear()
         {
             IsTracked = false;
+            _tracking = false;
+            _firstObservedAt = double.NegativeInfinity;
             TrackedPose = Pose.identity;
             _center = Vector3.zero;
             _rotation = Quaternion.identity;
@@ -83,7 +94,16 @@ namespace PinchDrop.PlatformAdapters.Meta
             if (double.IsNegativeInfinity(_observedAt))
                 return;
 
-            IsTracked = Time.timeAsDouble - _observedAt >= ConfirmationSeconds;
+            // Drop tracking when observations stop arriving (occluded or scene reference lost).
+            if (Time.timeAsDouble - _observedAt > 0.35)
+            {
+                IsTracked = false;
+                _tracking = false;
+                _firstObservedAt = double.NegativeInfinity;
+                return;
+            }
+
+            IsTracked = Time.timeAsDouble - _firstObservedAt >= ConfirmationSeconds;
         }
     }
 }

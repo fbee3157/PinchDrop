@@ -3,11 +3,12 @@
 --- !u!1045 &1
 EditorBuildSettings:
   m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 2
   m_Scenes:
-    - enabled: 1
-      path: Assets/Scenes/Main.unity
-      guid: 00000000000000000000000000000000
-  m_configObjects: {}
+  - enabled: 1
+    path: Assets/Scenes/Main.unity
+    guid: d593a4e1964fe4a57a9a72c67d1ad2f5
+  m_configObjects:
+    com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: e7ae2e9a1147f4ef591b49c7411309db, type: 2}
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: b946cc0aa1cdb41aaaa5e7daa09aa827, type: 2}
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: bfbc82d80312045ee8f7356190775300, type: 2}

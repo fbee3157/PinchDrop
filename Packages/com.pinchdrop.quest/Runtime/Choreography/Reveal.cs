@@ -71,7 +71,7 @@ namespace PinchDrop.Choreography
             Vector3 scaledRight = model.GetColumn(0) * scale;
             Vector3 scaledUp = model.GetColumn(1) * scale;
             Vector3 scaledForward = model.GetColumn(2) * scale;
-            Vector3 destination = model.GetColumn(3) + offset;
+            Vector3 destination = (Vector3)model.GetColumn(3) + offset;
             Vector3 position = Seed + (destination - Seed) * scale;
             Matrix4x4 scaled = Matrix4x4.TRS(position, model.rotation, new Vector3(scale, scale, scale));
             scaled.SetColumn(0, scaledRight);

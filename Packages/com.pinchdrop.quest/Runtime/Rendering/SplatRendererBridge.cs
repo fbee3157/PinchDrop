@@ -87,7 +87,7 @@ namespace PinchDrop.Rendering
             var externalGameObject = GetExternalGameObject();
             if (externalGameObject != null && scaledMatrix != Matrix4x4.identity)
             {
-                scaledMatrix.Decompose(out Vector3 position, out Quaternion rotation, out Vector3 scale);
+                DecomposeMatrix(scaledMatrix, out Vector3 position, out Quaternion rotation, out Vector3 scale);
                 externalGameObject.transform.SetLocalPositionAndRotation(position, rotation);
                 externalGameObject.transform.localScale = scale;
             }
@@ -95,10 +95,27 @@ namespace PinchDrop.Rendering
 
         public static Matrix4x4 ApplyUserScale(Matrix4x4 source, float userScale)
         {
-            source.Decompose(out Vector3 position, out Quaternion rotation, out Vector3 sourceScale);
+            DecomposeMatrix(source, out Vector3 position, out Quaternion rotation, out Vector3 sourceScale);
             float clamped = Mathf.Clamp(userScale, MinimumUserScale, MaximumUserScale);
             Vector3 scaledScale = sourceScale * clamped;
             return Matrix4x4.TRS(position, rotation, scaledScale);
+        }
+
+        public static void DecomposeMatrix(Matrix4x4 matrix, out Vector3 position, out Quaternion rotation, out Vector3 scale)
+        {
+            position = matrix.GetPosition();
+            Vector3 col0 = matrix.GetColumn(0);
+            Vector3 col1 = matrix.GetColumn(1);
+            Vector3 col2 = matrix.GetColumn(2);
+            scale = new Vector3(col0.magnitude, col1.magnitude, col2.magnitude);
+            if (Vector3.Dot(Vector3.Cross(col0, col1), col2) < 0f)
+                scale.z = -scale.z;
+
+            Vector3 forward = scale.z != 0f ? col2 / scale.z : Vector3.forward;
+            Vector3 up = scale.y != 0f ? col1 / scale.y : Vector3.up;
+            rotation = (forward.sqrMagnitude > 1e-8f && up.sqrMagnitude > 1e-8f)
+                ? Quaternion.LookRotation(forward, up)
+                : Quaternion.identity;
         }
 
         public void SetRevealProgress(float progress)

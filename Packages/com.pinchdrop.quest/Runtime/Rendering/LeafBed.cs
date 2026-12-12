@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using System.Text.RegularExpressions;
 using PinchDrop.Choreography;
 using UnityEngine;
@@ -84,7 +85,7 @@ namespace PinchDrop.Rendering
                     float x = patch.center[0] + Mathf.Cos(bearing) * distance * patch.radii[0];
                     float z = patch.center[1] + Mathf.Sin(bearing) * distance * patch.radii[1];
                     Quaternion yaw = Quaternion.Euler(0f, Unit(ref seed) * 360f, 0f);
-                    float scale = (layout == LeafLayout.Accent ? 0.78f : Mathf.Min(1.6f, Math.Max(0.55f, (float)width)))
+                    float scale = (layout == LeafLayout.Accent ? 0.78f : Mathf.Min(1.6f, Mathf.Max(0.55f, (float)width)))
                                   * (0.65f + 0.62f * Unit(ref seed));
                     float floor = groundA + groundSlopeX * x + groundSlopeZ * z + patch.groundOffset;
 
@@ -100,7 +101,7 @@ namespace PinchDrop.Rendering
                     foreach (var sample in samples)
                     {
                         Vector3 local = new Vector3(sample.position.x, -sample.position.y, sample.position.z);
-                        Vector3 albedo = sample.color * new Vector3(light, light * amber, light * 0.78f) + ambient;
+                        Vector3 albedo = Vector3.Scale(sample.color, new Vector3(light, light * amber, light * 0.78f)) + ambient;
                         var color = new Color32(
                             (byte)Mathf.Clamp(albedo.x * 255f, 0f, 255f),
                             (byte)Mathf.Clamp(albedo.y * 255f, 0f, 255f),

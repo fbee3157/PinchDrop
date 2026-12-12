@@ -18,3 +18,13 @@ Assets/StreamingAssets/Phone/*.jpg
 .DS_Store
 __pycache__/
 *.pyc
+# Unity build intermediates and generated artifacts
+.utmp/
+.idea/
+.vs/
+*.csproj
+*.sln
+Assets/XR/
+Assets/Scenes/*.unity.meta
+Assets/Artwork/launcher/*.meta
+UserSettings/

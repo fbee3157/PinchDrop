@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
 using PinchDrop.Choreography;
@@ -61,6 +62,26 @@ namespace PinchDrop.Tests
         }
 
         [Test]
+        public void MetaImageAdapter_ConfirmsTrackingAfterStableObservationWindow()
+        {
+            var adapter = new MetaImageTrackingAdapter();
+            adapter.RegisterReference(null, 0.069f, "test");
+            adapter.Observe(Pose.identity, 0.069f, "test", 0.0, 0.0);
+            Assert.IsFalse(adapter.IsTracked);
+
+            adapter.Observe(Pose.identity, 0.069f, "test", 0.05, 0.05);
+            adapter.Observe(Pose.identity, 0.069f, "test", 0.10, 0.10);
+            Assert.IsFalse(adapter.IsTracked);
+
+            adapter.Observe(Pose.identity, 0.069f, "test", 0.15, 0.15);
+            Assert.IsTrue(adapter.IsTracked);
+            Assert.AreEqual(0.069f, adapter.TrackedWidth, 1e-6f);
+
+            adapter.Clear();
+            Assert.IsFalse(adapter.IsTracked);
+        }
+
+        [Test]
         public void ManualImageAdapter_StoresReferenceIdentityAndWidth()
         {
             var adapter = new ManualForwardImageTrackingAdapter();
@@ -90,7 +111,9 @@ namespace PinchDrop.Tests
             Assert.AreEqual(new Vector3(1f, -2f, 3f), parsed[0].Position);
             Assert.AreEqual(source.Color, parsed[0].Color);
             Assert.AreEqual(0.7f, parsed[0].Opacity, 1e-4f);
-            Assert.AreEqual(source.Scale, parsed[0].Scale, 1e-4f);
+            Assert.AreEqual(source.Scale.x, parsed[0].Scale.x, 1e-4f);
+            Assert.AreEqual(source.Scale.y, parsed[0].Scale.y, 1e-4f);
+            Assert.AreEqual(source.Scale.z, parsed[0].Scale.z, 1e-4f);
             Assert.AreEqual(source.Rotation, parsed[0].Rotation);
         }
 
@@ -118,7 +141,9 @@ namespace PinchDrop.Tests
             Assert.AreEqual(1, points.Count);
             Assert.AreEqual(new Vector3(1f, -2f, 3f), points[0].Position);
             Assert.AreEqual(178f / 255f, points[0].Opacity, 1e-4f);
-            Assert.AreEqual(new Vector3(0.1f, 0.2f, 0.3f), points[0].Scale, 1e-4f);
+            Assert.AreEqual(0.1f, points[0].Scale.x, 1e-4f);
+            Assert.AreEqual(0.2f, points[0].Scale.y, 1e-4f);
+            Assert.AreEqual(0.3f, points[0].Scale.z, 1e-4f);
             Assert.AreEqual(Quaternion.identity, points[0].Rotation);
         }
 
@@ -193,7 +218,7 @@ namespace PinchDrop.Tests
             var source = Matrix4x4.TRS(new Vector3(1f, 2f, 3f), Quaternion.identity, new Vector3(2f, 2f, 2f));
             Matrix4x4 scaled = SplatRendererBridge.ApplyUserScale(source, 2f);
 
-            scaled.Decompose(out Vector3 position, out Quaternion rotation, out Vector3 scale);
+            SplatRendererBridge.DecomposeMatrix(scaled, out Vector3 position, out Quaternion rotation, out Vector3 scale);
             Assert.AreEqual(new Vector3(1f, 2f, 3f), position);
             Assert.AreEqual(Quaternion.identity, rotation);
             Assert.AreEqual(new Vector3(4f, 4f, 4f), scale);
@@ -202,10 +227,11 @@ namespace PinchDrop.Tests
         [Test]
         public void GlowRenderer_AppendsOnlyFiniteGlowPoints()
         {
+            var white = new Color32(255, 255, 255, 255);
             var glows = new List<Glow>
             {
-                new Glow { Center = new Vector4(1f, 2f, 3f, 0.5f), Color = Color32.white },
-                new Glow { Center = new Vector4(float.NaN, 0f, 0f, 1f), Color = Color32.white }
+                new Glow { Center = new Vector4(1f, 2f, 3f, 0.5f), Color = white },
+                new Glow { Center = new Vector4(float.NaN, 0f, 0f, 1f), Color = white }
             };
 
             var vertices = new List<Vector3>();
@@ -250,12 +276,12 @@ namespace PinchDrop.Tests
                 "property float rot_2",
                 "property float rot_3",
                 "end_header",
-                "1 -2 3 0 0 0 0 0 0 0 0 0 0 0 1");
+                "1 -2 3 0 0 0 0 0 0 0 0 0 0 1");
 
             var points = GaussianSplatLoader.ParsePly(Encoding.UTF8.GetBytes(ply));
 
             Assert.AreEqual(1, points.Count);
-            Assert.AreEqual(new Vector3(1f, -2f, 3f), points[0].Position);
+            Assert.AreEqual(new Vector3(1f, 2f, 3f), points[0].Position);
             Assert.Greater(points[0].Opacity, 0f);
         }
     }

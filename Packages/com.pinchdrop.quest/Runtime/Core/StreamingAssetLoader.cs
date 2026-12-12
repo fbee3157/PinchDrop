@@ -57,7 +57,7 @@ namespace PinchDrop.Core
             }
 
             var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-            if (!ImageConversion.LoadImage(texture, bytes, false))
+            if (!texture.LoadImage(bytes, false))
                 Debug.LogError("[PinchDrop] Failed to decode streaming photo texture.");
 
             onComplete(texture);

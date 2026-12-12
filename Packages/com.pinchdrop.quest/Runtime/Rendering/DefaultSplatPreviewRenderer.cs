@@ -37,7 +37,7 @@ namespace PinchDrop.Rendering
         public void Place(Matrix4x4 sceneMatrix)
         {
             _sceneMatrix = sceneMatrix;
-            sceneMatrix.Decompose(out Vector3 position, out Quaternion rotation, out Vector3 scale);
+            SplatRendererBridge.DecomposeMatrix(sceneMatrix, out Vector3 position, out Quaternion rotation, out Vector3 scale);
             transform.SetLocalPositionAndRotation(position, rotation);
             transform.localScale = scale;
         }

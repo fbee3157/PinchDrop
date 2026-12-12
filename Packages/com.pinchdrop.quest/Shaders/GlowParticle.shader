@@ -37,6 +37,7 @@ Shader "PinchDrop/GlowParticle"
                 float4 position : SV_POSITION;
                 float2 uv : TEXCOORD0;
                 fixed4 color : COLOR;
+                float psize : PSIZE;
             };
 
             float _PointSize;
@@ -49,7 +50,7 @@ Shader "PinchDrop/GlowParticle"
                 output.color = input.color;
 
                 float viewDistance = max(1.0, -UnityObjectToViewPos(input.vertex).z);
-                gl_PointSize = _PointSize / viewDistance;
+                output.psize = _PointSize / viewDistance;
                 return output;
             }
 

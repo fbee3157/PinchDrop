@@ -1,6 +1,7 @@
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using PinchDrop.Choreography;
 using PinchDrop.Core;
@@ -29,6 +30,15 @@ namespace PinchDrop.Editor
             cameraGameObject.tag = "MainCamera";
             cameraGameObject.transform.SetParent(origin.transform);
             Camera camera = cameraGameObject.AddComponent<Camera>();
+            cameraGameObject.AddComponent<AudioListener>();
+            cameraGameObject.AddComponent<XrHeadDriver>();
+
+            if (Object.FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>() == null)
+            {
+                var eventSystemObject = new GameObject("EventSystem");
+                eventSystemObject.AddComponent<UnityEngine.EventSystems.EventSystem>();
+                eventSystemObject.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+            }
 
             var bootstrapGameObject = new GameObject("PinchDropBootstrap");
             var bootstrap = bootstrapGameObject.AddComponent<AppBootstrap>();
@@ -75,7 +85,7 @@ namespace PinchDrop.Editor
                 Wire(photoSurface, "photoMaterial", photoMaterial);
             }
 
-            CreateGlassMenu(menu);
+            CreateGlassMenu(menu, bootstrap);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
@@ -95,7 +105,7 @@ namespace PinchDrop.Editor
             return child.AddComponent<MeshFilter>();
         }
 
-        private static void CreateGlassMenu(SceneMenuController menu)
+        private static void CreateGlassMenu(SceneMenuController menu, AppBootstrap bootstrap)
         {
             var canvasGameObject = new GameObject("PinchDrop Glass UI", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             var canvas = canvasGameObject.GetComponent<Canvas>();
@@ -110,6 +120,10 @@ namespace PinchDrop.Editor
             canvasRect.anchorMax = Vector2.one;
             canvasRect.offsetMin = Vector2.zero;
             canvasRect.offsetMax = Vector2.zero;
+
+            var gazePointer = canvasGameObject.AddComponent<GazePointer>();
+            Wire(gazePointer, "bootstrap", bootstrap);
+            Wire(gazePointer, "raycaster", canvasGameObject.GetComponent<GraphicRaycaster>());
 
             var panelGameObject = new GameObject("Glass Menu Panel", typeof(RectTransform), typeof(Image));
             panelGameObject.transform.SetParent(canvasGameObject.transform);

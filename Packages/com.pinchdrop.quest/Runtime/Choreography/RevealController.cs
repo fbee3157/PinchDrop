@@ -113,7 +113,7 @@ namespace PinchDrop.Choreography
                 {
                     Center = new Vector4(position.x, position.y, position.z, 0.85f),
                     Radius = 0.001f,
-                    Color = Color32.white,
+                    Color = new Color32(255, 255, 255, 255),
                     Softness = 0.30f,
                     Lift = 0.12f
                 });
