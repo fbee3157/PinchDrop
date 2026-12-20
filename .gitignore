@@ -25,6 +25,14 @@ __pycache__/
 *.csproj
 *.sln
 Assets/XR/
+# XR Interaction Toolkit creates these default settings during editor/test startup.
+Assets/XRI/
+Assets/XRI.meta
 Assets/Scenes/*.unity.meta
 Assets/Artwork/launcher/*.meta
 UserSettings/
+
+Assets/StreamingAssets/depth-v2.onnx
+Assets/Plugins/Android/onnxruntime-android-1.22.0.aar
+
+Assets/StreamingAssets/migan.onnx

@@ -113,6 +113,45 @@ def check_project_config() -> None:
     package_metadata = require_file("Packages/com.pinchdrop.quest/package.json")
     json.loads(package_metadata.read_text(encoding="utf-8"))
 
+    headless_builder = require_file(
+        "Packages/com.pinchdrop.quest/Editor/HeadlessBuilder.cs"
+    ).read_text(encoding="utf-8")
+    for token in (
+        "FeatureHelpers.RefreshFeatures(BuildTargetGroup.Android)",
+        "com.unity.openxr.feature.metaquest",
+        "com.unity.openxr.feature.input.handtrackingsubsystem",
+        "DisabledOpenXrFeatureIds",
+        "AndroidPreferredInstallLocation.ForceInternal",
+    ):
+        if token not in headless_builder:
+            fail(f"Quest build configuration is missing required token: {token}")
+
+    manifest_postprocessor = require_file(
+        "Packages/com.pinchdrop.quest/Editor/QuestManifestPostprocessor.cs"
+    ).read_text(encoding="utf-8")
+    for token in (
+        "@style/BaseUnityGameActivityTheme",
+        "com.pinchdrop.quest.PinchDropGameActivity",
+        "android.hardware.vr.headtracking",
+        "com.oculus.permission.HAND_TRACKING",
+        "horizonos.permission.HAND_TRACKING",
+        "oculus.software.handtracking",
+        "com.oculus.feature.PASSTHROUGH",
+        "com.oculus.supportedDevices",
+        "com.oculus.intent.category.VR",
+    ):
+        if token not in manifest_postprocessor:
+            fail(f"Quest manifest postprocessor is missing required token: {token}")
+
+    gallery_activity = require_file(
+        "Assets/Plugins/Android/PinchDropGameActivity.java"
+    ).read_text(encoding="utf-8")
+    for token in ("ACTION_OPEN_DOCUMENT", "readGalleryImageBytes", "UnitySendMessage", "OnGalleryImagePickFailed"):
+        if token not in gallery_activity:
+            fail(f"Quest gallery activity is missing required token: {token}")
+
+    require_file("Packages/com.pinchdrop.quest/Shaders/GaussianSplatPreview.shader")
+
     android = require_file("Assets/Plugins/Android/AndroidManifest.xml")
     ET.parse(android)
 

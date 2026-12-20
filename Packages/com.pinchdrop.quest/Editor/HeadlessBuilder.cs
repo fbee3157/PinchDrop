@@ -22,12 +22,41 @@ namespace PinchDrop.Editor
     /// It prepares the Main scene, adds it to Build Settings, configures the Android player and the
     /// OpenXR loader/features through reflection (the Editor assembly does not reference the XR
     /// Management or OpenXR editor assemblies), then builds Builds/Quest/PinchDropQuest.apk.
-    /// Every configuration step is best-effort: a failure is logged and the build still proceeds.
+    /// Required Quest/OpenXR configuration is fail-fast; optional interaction profiles log warnings.
     /// </summary>
     public static class HeadlessBuilder
     {
         public const string ScenePath = "Assets/Scenes/Main.unity";
         public const string OutputPath = "Builds/Quest/PinchDropQuest.apk";
+
+        // These feature IDs are serialized into the Android OpenXR settings asset. Merely assigning
+        // the OpenXR loader is not enough: a Quest build without Meta Quest Support can package
+        // successfully but fail before the first XR frame is submitted on the headset.
+        private static readonly string[] RequiredOpenXrFeatureIds =
+        {
+            "com.unity.openxr.feature.metaquest",
+            "com.unity.openxr.feature.input.handtrackingsubsystem"
+        };
+
+        private static readonly string[] InteractionOpenXrFeatureIds =
+        {
+            "com.unity.openxr.feature.arfoundation-meta-session",
+            "com.unity.openxr.feature.arfoundation-meta-camera",
+            "com.unity.openxr.feature.input.handinteraction",
+            "com.unity.openxr.feature.input.palmpose",
+            "com.unity.openxr.feature.input.oculustouch",
+            "com.unity.openxr.feature.input.metaquestplus",
+            "com.unity.openxr.feature.input.metaquestpro"
+        };
+
+        // This app reads XRHandSubsystem joints directly. Meta Hand Tracking Aim is not needed and
+        // XR Hands 1.10.0 can dereference uncreated MetaAimHand input devices every frame on Quest
+        // when this feature is enabled with the legacy input backend.
+        private static readonly string[] DisabledOpenXrFeatureIds =
+        {
+            "com.unity.openxr.feature.input.metahandtrackingaim",
+
+        };
 
         [MenuItem("PinchDrop/Prepare Project (scene + player)")]
         public static void PrepareProject()
@@ -98,11 +127,12 @@ namespace PinchDrop.Editor
             PlayerSettings.companyName = "PinchDrop";
             PlayerSettings.productName = "PinchDrop Quest";
             PlayerSettings.applicationIdentifier = "com.pinchdrop.quest";
-            PlayerSettings.bundleVersion = "0.1.0";
-            PlayerSettings.Android.bundleVersionCode = 1;
+            PlayerSettings.bundleVersion = "0.6.0";
+            PlayerSettings.Android.bundleVersionCode = 11;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel29;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel32;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+            PlayerSettings.Android.preferredInstallLocation = AndroidPreferredInstallLocation.ForceInternal;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Low);
@@ -234,61 +264,76 @@ namespace PinchDrop.Editor
         {
             try
             {
+                // Populate OpenXRSettings.features with every feature discovered in the installed
+                // packages before looking anything up. New settings assets start with features: [],
+                // which made the previous enable loop a silent no-op.
+                UnityEditor.XR.OpenXR.Features.FeatureHelpers.RefreshFeatures(BuildTargetGroup.Android);
+
                 OpenXRSettings settings = OpenXRSettings.GetSettingsForBuildTargetGroup(BuildTargetGroup.Android);
                 if (settings == null)
                 {
-                    Debug.LogWarning("[PinchDrop] OpenXR Android settings unavailable.");
-                    return;
+                    throw new BuildFailedException("[PinchDrop] OpenXR Android settings unavailable.");
                 }
 
-                // Features the Quest build needs: Meta Quest support, hand tracking, passthrough camera.
-                string[] wanted =
-                {
-                    "com.unity.openxr.feature.input.metaquestplus",
-                    "com.unity.openxr.feature.input.handtracking",
-                    "com.unity.openxr.feature.input.handinteraction",
-                    "com.unity.openxr.feature.input.palmpose",
-                    "com.unity.openxr.feature.input.oculustouch",
-                    "com.unity.openxr.feature.meta-boundary-visibility"
-                };
+                foreach (string featureId in RequiredOpenXrFeatureIds)
+                    EnableOpenXrFeature(featureId, required: true);
 
-                foreach (OpenXRFeature feature in settings.GetFeatures<OpenXRFeature>())
-                {
-                    if (feature == null) continue;
-                    string typeName = feature.GetType().FullName ?? string.Empty;
-                    bool enable = false;
-                    foreach (string id in wanted)
-                    {
-                        // Feature ids live in per-type const fields; compare through reflection.
-                        FieldInfo idField = feature.GetType().GetField(
-                            "featureId", BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy);
-                        string candidate = idField?.GetValue(null) as string;
-                        if (candidate == id) { enable = true; break; }
-                    }
-                    if (!enable) continue;
+                foreach (string featureId in InteractionOpenXrFeatureIds)
+                    EnableOpenXrFeature(featureId, required: false);
 
-                    feature.enabled = true;
-                    EditorUtility.SetDirty(feature);
-                    Debug.Log($"[PinchDrop] Enabled OpenXR feature {typeName}.");
-                }
+                foreach (string featureId in DisabledOpenXrFeatureIds)
+                    DisableOpenXrFeature(featureId);
 
                 EditorUtility.SetDirty(settings);
                 AssetDatabase.SaveAssets();
+
+                foreach (string featureId in RequiredOpenXrFeatureIds)
+                {
+                    OpenXRFeature feature = UnityEditor.XR.OpenXR.Features.FeatureHelpers
+                        .GetFeatureWithIdForBuildTarget(BuildTargetGroup.Android, featureId);
+                    if (feature == null || !feature.enabled)
+                        throw new BuildFailedException(
+                            $"[PinchDrop] Required OpenXR feature is not enabled: {featureId}");
+                }
             }
             catch (Exception exception)
             {
-                Debug.LogWarning($"[PinchDrop] OpenXR settings configuration skipped: {exception}");
+                if (exception is BuildFailedException)
+                    throw;
+                throw new BuildFailedException(
+                    $"[PinchDrop] OpenXR settings configuration failed: {exception}");
             }
         }
 
-        private static Type FindType(string fullName)
+        private static void EnableOpenXrFeature(string featureId, bool required)
         {
-            foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+            OpenXRFeature feature = UnityEditor.XR.OpenXR.Features.FeatureHelpers
+                .GetFeatureWithIdForBuildTarget(BuildTargetGroup.Android, featureId);
+            if (feature == null)
             {
-                Type type = assembly.GetType(fullName, false);
-                if (type != null) return type;
+                string message = $"[PinchDrop] OpenXR feature is not installed: {featureId}";
+                if (required)
+                    throw new BuildFailedException(message);
+                Debug.LogWarning(message);
+                return;
             }
-            return null;
+
+            feature.enabled = true;
+            EditorUtility.SetDirty(feature);
+            Debug.Log($"[PinchDrop] Enabled OpenXR feature {feature.GetType().FullName} ({featureId}).");
         }
+
+        private static void DisableOpenXrFeature(string featureId)
+        {
+            OpenXRFeature feature = UnityEditor.XR.OpenXR.Features.FeatureHelpers
+                .GetFeatureWithIdForBuildTarget(BuildTargetGroup.Android, featureId);
+            if (feature == null)
+                return;
+
+            feature.enabled = false;
+            EditorUtility.SetDirty(feature);
+            Debug.Log($"[PinchDrop] Disabled unused OpenXR feature {feature.GetType().FullName} ({featureId}).");
+        }
+
     }
 }

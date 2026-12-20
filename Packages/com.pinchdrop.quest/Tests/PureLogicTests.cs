@@ -284,5 +284,95 @@ namespace PinchDrop.Tests
             Assert.AreEqual(new Vector3(1f, 2f, 3f), points[0].Position);
             Assert.Greater(points[0].Opacity, 0f);
         }
+
+        [Test]
+        public void CompletionMask_TargetsOnlyNearSideAndAddsFartherPoints()
+        {
+            var pixels = new Color32[32*32];
+            var map = new float[pixels.Length];
+            for (int i=0;i<map.Length;i++)
+            {
+                pixels[i]=new Color32(120,100,80,255);
+                map[i]=i%32<16 ? 0 : 1;
+            }
+            var layer = new OcclusionLayer(pixels,32,32,map,32,32);
+            Assert.Greater(layer.Masked,0);
+            Assert.Less(layer.Masked,512*512/2);
+            var points = new List<SplatPoint>();
+            int count = layer.Append(points,new float[512*512*3],1);
+            Assert.Greater(count,0);
+            Assert.IsTrue(points.TrueForAll(g => g.Position.x>0 && g.Position.z>0 && g.PhotoUV==Vector2.zero));
+        }
+
+        [Test]
+        public void DepthGaussians_BackProjectAndPreserveCameraFraming()
+        {
+            var photo = new Texture2D(2,2);
+            try
+            {
+                photo.SetPixels(new[] { Color.red, Color.red, Color.blue, Color.blue });
+                photo.Apply();
+                var input = DepthGaussians.Input(photo,2,2);
+                Assert.Less(input[0], input[2], "model reads top row first");
+                var points = DepthGaussians.Build(photo,new float[] { 1,1,0,0 },2,2);
+                Assert.LessOrEqual(points.Count, DepthGaussians.Budget);
+                var bottom = points[0];
+                var top = points[points.Count-1];
+                Assert.Less(top.Position.z,bottom.Position.z);
+                Assert.AreEqual(-bottom.Position.x/(DepthGaussians.Distance+bottom.Position.z),
+                    top.Position.x/(DepthGaussians.Distance+top.Position.z),1e-5f);
+                Assert.IsTrue(points.TrueForAll(g => g.Scale.z > 0 && g.Scale.z < g.Scale.x));
+                Assert.Throws<ArgumentException>(() => DepthGaussians.Build(photo,new float[4],2,2));
+                Assert.Throws<ArgumentException>(() => DepthGaussians.Build(photo,new float[] {1,0,float.NaN,0},2,2));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(photo); }
+        }
+
+        [Test]
+        public void SinglePhotoGenerator_RespectsBudgetAndCreatesDepth()
+        {
+            var photo = new Texture2D(4, 2, TextureFormat.RGBA32, false);
+            try
+            {
+                var pixels = new Color[8];
+                for (int index = 0; index < pixels.Length; index++)
+                    pixels[index] = index < 4 ? Color.red : Color.cyan;
+                photo.SetPixels(pixels);
+                photo.Apply();
+
+                List<SplatPoint> points = SinglePhotoSplatGenerator.Generate(photo, 8, 1f, 0.25f);
+
+                Assert.AreEqual(8, points.Count);
+                Assert.IsTrue(points.TrueForAll(point => point.Position.z <= 0f));
+                Assert.IsTrue(points.Exists(point => point.Position.z < -0.01f));
+                Assert.IsTrue(points.TrueForAll(point => point.Scale.x > 0f && point.Scale.y > 0f));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(photo);
+            }
+        }
+
+        [Test]
+        public void SinglePhotoGenerator_CentreHasMoreReliefThanCornerForUniformColour()
+        {
+            Color sample = new Color(0.5f, 0.5f, 0.5f, 1f);
+
+            float centre = SinglePhotoSplatGenerator.EstimateDepth01(sample, sample, 0.5f, 0.5f);
+            float corner = SinglePhotoSplatGenerator.EstimateDepth01(sample, sample, 0f, 0f);
+
+            Assert.Greater(centre, corner);
+        }
+
+        [Test]
+        public void SinglePhotoGenerator_GridNeverExceedsPointBudget()
+        {
+            SinglePhotoSplatGenerator.ComputeGridDimensions(4032, 3024, 14000, out int width, out int height);
+
+            Assert.Greater(width, height);
+            Assert.Greater(width, 0);
+            Assert.Greater(height, 0);
+            Assert.LessOrEqual(width * height, 14000);
+        }
     }
 }

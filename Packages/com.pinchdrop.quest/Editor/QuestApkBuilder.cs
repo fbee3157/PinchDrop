@@ -19,13 +19,7 @@ namespace PinchDrop.Editor
         public static BuildReport BuildQuestApk()
         {
             EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
-
-            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel29;
-            PlayerSettings.applicationIdentifier = "com.pinchdrop.quest";
-            PlayerSettings.companyName = "PinchDrop";
-            PlayerSettings.productName = "PinchDrop Quest";
-            PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+            HeadlessBuilder.PrepareProject();
 
             string outputDirectory = Path.GetDirectoryName(OutputPath);
             if (!string.IsNullOrEmpty(outputDirectory))

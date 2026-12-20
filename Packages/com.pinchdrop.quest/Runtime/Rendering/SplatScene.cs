@@ -31,6 +31,21 @@ namespace PinchDrop.Rendering
             return scene;
         }
 
+        public static SplatScene CreateGenerated(
+            SceneEntry entry,
+            Texture2D photo,
+            List<SplatPoint> worldPoints)
+        {
+            return new SplatScene
+            {
+                Entry = entry,
+                Photo = photo,
+                WorldPoints = worldPoints ?? new List<SplatPoint>(),
+                PropPoints = new List<SplatPoint>(),
+                LeafPoints = new List<SplatPoint>()
+            };
+        }
+
         public void SetLeafPoints(List<SplatPoint> leaves)
         {
             LeafPoints = leaves ?? new List<SplatPoint>();

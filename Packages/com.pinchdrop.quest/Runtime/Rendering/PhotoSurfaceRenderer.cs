@@ -15,28 +15,48 @@ namespace PinchDrop.Rendering
 
         private MeshFilter _filter;
         private MeshRenderer _renderer;
+        private MaterialPropertyBlock _properties;
+        private Texture2D _photo;
+
+        private static readonly int MainTextureId = Shader.PropertyToID("_MainTex");
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
+        private static readonly int PeelId = Shader.PropertyToID("_Peel");
+        private static readonly int VisibilityId = Shader.PropertyToID("_Visibility");
 
         private void Awake()
         {
             _filter = GetComponent<MeshFilter>();
             _renderer = GetComponent<MeshRenderer>();
-            revealController = revealController ?? GetComponent<Choreography.RevealController>();
+            revealController = revealController ?? GetComponentInParent<Choreography.RevealController>();
+            _properties = new MaterialPropertyBlock();
 
             _filter.mesh = BuildQuad();
             if (photoMaterial != null)
                 _renderer.sharedMaterial = photoMaterial;
+            _renderer.enabled = false;
+        }
+
+        public void SetPhoto(Texture2D photo)
+        {
+            _photo = photo;
+            if (_renderer == null)
+                return;
+            _properties ??= new MaterialPropertyBlock();
+            _renderer.GetPropertyBlock(_properties);
+            _properties.SetTexture(MainTextureId, photo);
+            _renderer.SetPropertyBlock(_properties);
         }
 
         private void Update()
         {
             var surface = revealController?.ActiveSurface;
-            if (!surface.HasValue || photoMaterial == null)
+            if (!surface.HasValue || photoMaterial == null || _photo == null)
             {
-                gameObject.SetActive(false);
+                _renderer.enabled = false;
                 return;
             }
 
-            gameObject.SetActive(true);
+            _renderer.enabled = true;
             var data = surface.Value;
             Vector3 center = new Vector3(data.Center.x, data.Center.y, data.Center.z);
             Vector3 right = new Vector3(data.HalfRight.x, data.HalfRight.y, data.HalfRight.z);
@@ -47,11 +67,14 @@ namespace PinchDrop.Rendering
             transform.rotation = Quaternion.LookRotation(normal, up.normalized);
             transform.localScale = new Vector3(right.magnitude * 2f, up.magnitude * 2f, 1f);
 
-            photoMaterial.SetFloat("_Peel", data.Peel.x);
-            photoMaterial.SetFloat("_Visibility", data.Peel.w);
-            Color tint = photoMaterial.color;
+            _renderer.GetPropertyBlock(_properties);
+            _properties.SetTexture(MainTextureId, _photo);
+            _properties.SetFloat(PeelId, data.Peel.x);
+            _properties.SetFloat(VisibilityId, data.Peel.w);
+            Color tint = Color.white;
             tint.a = data.Peel.w;
-            photoMaterial.color = tint;
+            _properties.SetColor(ColorId, tint);
+            _renderer.SetPropertyBlock(_properties);
         }
 
         private static Mesh BuildQuad()
